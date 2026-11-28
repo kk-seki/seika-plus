@@ -387,10 +387,10 @@ async function c130BackfillRun(cnt){
 /* 一覧・期限 */
 /* c174：JGAPサイトでの自動チェック（月2回。SQL 075）。最後の結果を出す */
 async function c174LastRun(){try{const r=await qrSelect("qr_gap_jgap_runs_v1199c174","select=*&order=id.desc&limit=1");return Array.isArray(r)?r[0]||null:null}catch(_){return null}}
-/* c176：GLOBALG.A.P.（GGAP）も同じチェックで調べる（SQL 076）。GGAPだけの結果：site_expired・not_in_list・no_ggn */
-const C174_LABEL={updated:"期限を延ばした",same:"サイトも同じ期限",older:"サイトのほうが古い",ambiguous:"候補が2つ以上",item_missing:"認証の品目にない",cert_missing:"認証の種類が違う",not_found:"サイトで見つからない",not_searched:"調べられなかった",site_expired:"サイトで認証が切れている",not_in_list:"SEIKA＋のGAP一覧にない（Excelだけ更新）",no_ggn:"ExcelにGGNがない"};
+/* c176：GLOBALG.A.P.（GGAP）も同じチェックで調べる（SQL 076）。GGAPだけの結果：site_expired・not_in_list・no_ggn。c177：品目も確かめる（item_missing は共通、item_unknown を追加。SQL 077） */
+const C174_LABEL={updated:"期限を延ばした",same:"サイトも同じ期限",older:"サイトのほうが古い",ambiguous:"候補が2つ以上",item_missing:"認証の品目にない",cert_missing:"認証の種類が違う",not_found:"サイトで見つからない",not_searched:"調べられなかった",site_expired:"サイトで認証が切れている",not_in_list:"SEIKA＋のGAP一覧にない（Excelだけ更新）",no_ggn:"ExcelにGGNがない",item_unknown:"品目のサイトでの名前が未登録"};
 function c174Card(run){
- const head='<b>JGAP・GLOBALG.A.P.サイトでの自動チェック</b><div class="small">毎月1日と15日に、期限切れ・60日以内に切れるものを調べます。JGAP／ASIAGAP は日本GAP協会の認証農場検索で、名前と品目がはっきり合い、サイトの期限のほうが新しいものだけ自動で延ばします。GLOBALG.A.P.（GGAP）は、GAP一覧ExcelのGGNで GLOBALG.A.P. のサイトを調べ、認証中（Certified）でサイトの期限のほうが新しいものだけ延ばします（サイトでは品目が見られないため、品目は確かめていません）。それ以外は下に出すので、確かめてください。延ばした期限は共有フォルダのGAP一覧Excel（GAP認証産地○○更新）にも入ります。Excelを取り込み直しても、自動で延ばした新しい期限は残ります。</div>';
+ const head='<b>JGAP・GLOBALG.A.P.サイトでの自動チェック</b><div class="small">毎月1日と15日に、期限切れ・60日以内に切れるものを調べます。JGAP／ASIAGAP は日本GAP協会の認証農場検索で、名前と品目がはっきり合い、サイトの期限のほうが新しいものだけ自動で延ばします。GLOBALG.A.P.（GGAP）は、GAP一覧ExcelのGGNで GLOBALG.A.P. のサイトを調べ、認証中（Certified）で、本人かグループの番号がサイトの品目別の一覧（日本）にあり、サイトの期限のほうが新しいものだけ延ばします。それ以外は下に出すので、確かめてください。延ばした期限は共有フォルダのGAP一覧Excel（GAP認証産地○○更新）にも入ります。Excelを取り込み直しても、自動で延ばした新しい期限は残ります。</div>';
  if(!run)return `<div class="card">${head}<div class="small" style="margin-top:6px">まだチェックしていません。</div></div>`;
  const rep=Array.isArray(run.report)?run.report:[],sm=run.summary||{};
  const at=String(run.run_at||"").slice(0,16).replace("T"," ");

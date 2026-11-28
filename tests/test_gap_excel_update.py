@@ -70,7 +70,10 @@ class GapExcelUpdateTests(unittest.TestCase):
         self.assertEqual(len(r['not_found']), 1)
         # GGAP：調べる行（期限切れ・60日以内・空欄、★認証取得済だけ）とGGN（AP か AR の 40… の13けた）
         t = run('ggap-targets', out, '2026-12-01', 60)
-        self.assertEqual([(x['row'], x['ggn']) for x in t], [(8, '4063651335163'), (9, '4069453240773'), (10, None)])
+        self.assertEqual([(x['row'], x['ggn'], x['products']) for x in t['rows']],
+                         [(8, '4063651335163', ['Cabbage']), (9, '4069453240773', ['Lettuce']), (10, None, ['Lettuce'])])
+        self.assertEqual(t['ggns'], ['4063651335163', '4069453240773'])
+        self.assertEqual(t['products'], ['Cabbage', 'Lettuce'])
         res = self.d / 'res.json'
         res.write_text(json.dumps([{'row': 8, 'ggn': '4063651335163', 'result': 'certified', 'valid_to': '2027-01-19'},
                                    {'row': 9, 'ggn': '4069453240773', 'result': 'certified', 'valid_to': '2027-07-12', 'group_name': 'Marunishi Sangyo Co., Ltd.'},
@@ -96,6 +99,27 @@ class GapExcelUpdateTests(unittest.TestCase):
         self.assertEqual([r for r in range(5, 13) if ws2.cell(r, 43).fill.fill_type == 'solid'], [7])
         self.assertIsNone(ws2.cell(5, 43).comment)
         self.assertEqual(openpyxl.load_workbook(out2)['Sheet2']['A2'].value, '玉葱GAP産地')
+
+    def test_ggap_item_check_with_product_lists(self):
+        site = {"ggns": [{"ggn": "4063651335163", "result": "certified", "valid_to": "2028-01-19", "group_ggn": ""},
+                         {"ggn": "4069453240773", "result": "certified", "valid_to": "2027-07-12", "group_ggn": "4063651583083", "group_name": "Marunishi Sangyo Co., Ltd."}],
+                "products": {"Cabbage": {"ids": ["4050000000009"]}, "Lettuce": {"ids": ["4063651583083"]}}}
+        res = self.d / 'site.json'
+        res.write_text(json.dumps(site, ensure_ascii=False), encoding='utf-8')
+        out = self.d / 'out.xlsx'
+        g = run('ggap-apply', self.src, res, out, '2026-12-01')
+        st = {x['coop_name']: x['result'] for x in g['rows']}
+        self.assertEqual(st['山下潤(JA全農青果センター）'], 'item_missing')   # キャベツの一覧にない → 延ばさない
+        self.assertEqual(st['丸西産業'], 'certified')                       # グループの番号がレタスの一覧にある
+        self.assertEqual(st['ＮＣＴファームネット（伊藤長美）'], 'no_ggn')
+        self.assertEqual([(c['row'], c['after']) for c in g['changed']], [(9, '2027/07/12')])
+        # 品目の一覧が読めなかったときは「調べられなかった」
+        site['products'] = {"Cabbage": {"error": "timeout"}, "Lettuce": {"ids": []}}
+        res.write_text(json.dumps(site, ensure_ascii=False), encoding='utf-8')
+        g = run('ggap-apply', self.src, res, out, '2026-12-01')
+        st = {x['coop_name']: x['result'] for x in g['rows']}
+        self.assertEqual((st['山下潤(JA全農青果センター）'], st['丸西産業']), ('not_searched', 'item_missing'))
+        self.assertFalse(g['saved'])
 
     def test_nothing_changed_is_not_saved_and_legacy_args(self):
         ups = self.d / 'ups.json'

@@ -6,14 +6,20 @@
      python3 gap_excel_update.py jgap <元のExcel> <延ばした分のJSON> <出力するExcel> <YYYY-MM-DD>
        （昔の形 python3 gap_excel_update.py <元> <JSON> <出力> <日付> でも同じ）
        JSON: [{coop_name, item_name, jgap_no, jgap_name, old_expires, new_expires}, ...]
-  2) GGAP：調べる行とGGNを出す
+  2) GGAP：調べる行・GGN・品目（サイトの英語名）を出す
      python3 gap_excel_update.py ggap-targets <Excel> <YYYY-MM-DD> [日数=60]
-       → [{row, coop_name, item_name, ggn, expires}]（期限切れ・日数以内に切れる・期限が空欄か「-」の GGAP 行）
+       → {rows:[{row, coop_name, item_name, ggn, expires, products}], ggns:[調べるGGN], products:[調べる品目の英語名]}
+          対象は期限切れ・日数以内に切れる・期限が空欄か「-」の ★認証取得済 の GGAP 行。
           ggn は 番号（AP列）か その右（AR列）の「40」で始まる13けたの数字。ないときは null。
+          products は、その品目の GLOBALG.A.P. サイトでの英語名（ITEM_EN。どれか1つにあればよい）。表にない品目は []。
   3) GGAP：サイトの結果をExcelに入れる
-     python3 gap_excel_update.py ggap-apply <元のExcel> <結果のJSON> <出力するExcel> <YYYY-MM-DD>
-       結果のJSON: [{row, ggn, result, valid_to, group_name}]（result が certified で、valid_to が今の期限より新しいか、期限が空欄の行だけ書く）
+     python3 gap_excel_update.py ggap-apply <元のExcel> <サイトの結果のJSON> <出力するExcel> <YYYY-MM-DD> [日数=60]
+       サイトの結果のJSON：ggap_portal.js の window.__ggapState.out そのまま（{ggns:[...], products:{...}}）
+       行ごとの結果：certified（IFA が Certified で、本人かグループの番号が、その品目の日本の一覧にある）／
+         item_missing（品目の一覧にない）／item_unknown（品目の英語名が表にない）／expired／not_found／no_ggn／not_searched
+       certified で、サイトの期限が今の期限より新しいか、期限が空欄の行だけ書く。
        → {saved, changed:[{row, coop_name, item_name, ggn, before, after}], rows:[SEIKA＋に渡す行]}
+       （古い形：[{row, ggn, result, valid_to, group_name}] もそのまま使える。品目は確かめない）
 
 どれも：見つかった行の「認証期限」（AQ列）だけを書き換え、セルを黄色にしてメモを付ける。それ以外のセル・書式・行は触らない。
 前の日付のチェックで付けた黄色とメモは消す（同じ日に付けたものは残す。JGAP と GGAP を同じ日に続けて入れられる）。
@@ -32,6 +38,17 @@ COL_STATUS, COL_NAME, COL_ITEM, COL_CERT, COL_NO, COL_EXP, COL_AFTER = 1, 2, 4, 
 
 ITEM_ALIAS = {"ロメインレタス": "ロメイン", "たまねぎ": "玉葱", "玉ねぎ": "玉葱", "長ねぎ": "長葱", "ねぎ": "長葱",
               "チンゲン菜": "青梗菜", "ちんげんさい": "青梗菜"}
+
+# 品目 → GLOBALG.A.P. サイト（Supply Chain Portal の Product）での英語名。どれか1つの一覧にあればよい（2026-11-28 サイトで確かめた名前）
+ITEM_EN = {
+    "キャベツ": ["Cabbage"], "紫キャベツ": ["Cabbage", "Red cabbage"], "白菜": ["Chinese cabbage"],
+    "レタス": ["Lettuce"], "サニー": ["Lettuce"], "サニーレタス": ["Lettuce"], "リーフ": ["Lettuce"], "リーフレタス": ["Lettuce"],
+    "グリーンリーフ": ["Lettuce"], "ロメイン": ["Romaine/Cos lettuce"],
+    "大根": ["Radish"], "カット大根": ["Radish"], "葉付大根": ["Radish"], "葉付き大根": ["Radish"],
+    "人参": ["Carrot"], "胡瓜": ["Cucumber"], "きゅうり": ["Cucumber"],
+    "長葱": ["Leek", "Spring onion"], "青葱": ["Spring onion", "Leek"], "小葱": ["Spring onion", "Leek"],
+    "玉葱": ["Onion"],
+}
 
 
 def nk(s):
@@ -152,7 +169,7 @@ def cmd_jgap(src, upd_json, out, today):
     return {"saved": bool(changed), "changed": changed, "not_found": not_found, "already": already}
 
 
-def cmd_ggap_targets(src, today, days="60"):
+def ggap_target_rows(src, today, days="60"):
     tday = datetime.date.fromisoformat(today)
     limit = tday + datetime.timedelta(days=int(days))
     ws = openpyxl.load_workbook(src)["Sheet1"]
@@ -168,12 +185,55 @@ def cmd_ggap_targets(src, today, days="60"):
             continue
         out.append({"row": r, "coop_name": str(name).strip(), "item_name": str(item).strip(),
                     "ggn": ggn_of(ws.cell(r, COL_NO).value, ws.cell(r, COL_AFTER).value),
-                    "expires": exp.isoformat() if exp else None})
+                    "expires": exp.isoformat() if exp else None, "products": products_of(item)})
     return out
 
 
-def cmd_ggap_apply(src, res_json, out, today):
+def products_of(item):
+    return list(ITEM_EN.get(item_key(item), ITEM_EN.get(nk(item), [])))
+
+
+def cmd_ggap_targets(src, today, days="60"):
+    rows = ggap_target_rows(src, today, days)
+    ggns = sorted({x["ggn"] for x in rows if x["ggn"]})
+    products = sorted({p for x in rows if x["ggn"] for p in x["products"]})
+    return {"rows": rows, "ggns": ggns, "products": products}
+
+
+def site_results(src, site, today, days):
+    """サイトの結果（{ggns, products}）を、調べた行ごとの {row, ggn, result, valid_to, group_ggn, group_name} にする"""
+    by = {g.get("ggn"): g for g in site.get("ggns") or []}
+    plist = site.get("products") or {}
+    res = []
+    for t in ggap_target_rows(src, today, days):
+        o = {"row": t["row"], "ggn": t["ggn"]}
+        g = by.get(t["ggn"]) if t["ggn"] else None
+        if not t["ggn"]:
+            o["result"] = "no_ggn"
+        elif not g:
+            o["result"] = "not_searched"
+        elif g.get("result") != "certified":
+            o["result"] = g.get("result") if g.get("result") in ("expired", "not_found") else "not_searched"
+        elif not t["products"]:
+            o["result"] = "item_unknown"
+        else:
+            ids = {t["ggn"]} | ({g["group_ggn"]} if g.get("group_ggn") else set())
+            lists = [plist.get(p) or {} for p in t["products"]]
+            if any(ids & set(L.get("ids") or []) for L in lists):
+                o["result"] = "certified"
+            elif any("ids" not in L for L in lists):
+                o["result"] = "not_searched"  # 品目の一覧を読めなかった
+            else:
+                o["result"] = "item_missing"
+        o.update({k: g.get(k) for k in ("valid_to", "group_ggn", "group_name")} if g else {})
+        res.append(o)
+    return res
+
+
+def cmd_ggap_apply(src, res_json, out, today, days="60"):
     res = json.load(open(res_json, encoding="utf-8"))
+    if isinstance(res, dict):
+        res = site_results(src, res, today, days)
     tday = datetime.date.fromisoformat(today)
     wb = openpyxl.load_workbook(src)
     ws = wb["Sheet1"]
@@ -195,7 +255,8 @@ def cmd_ggap_apply(src, res_json, out, today):
             except ValueError:
                 result = "not_searched"
         rows.append({"coop_name": str(name).strip(), "item_name": str(item).strip(), "ggn": ggn, "result": result,
-                     "valid_to": new.isoformat() if new else None, "group_name": x.get("group_name") or ""})
+                     "valid_to": new.isoformat() if new else (x.get("valid_to") if result == "item_missing" else None),
+                     "group_ggn": x.get("group_ggn") or "", "group_name": x.get("group_name") or ""})
         if result != "certified":
             continue
         cur = as_date(ws.cell(r, COL_EXP).value)
@@ -214,7 +275,7 @@ def main(argv):
     if argv and argv[0] == "ggap-targets":
         r = cmd_ggap_targets(*argv[1:4])
     elif argv and argv[0] == "ggap-apply":
-        r = cmd_ggap_apply(*argv[1:5])
+        r = cmd_ggap_apply(*argv[1:6])
     elif argv and argv[0] == "jgap":
         r = cmd_jgap(*argv[1:5])
     else:
