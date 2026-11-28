@@ -9,6 +9,7 @@ except ImportError:  # リポジトリ直下から python3 -m unittest tests.tes
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL076 = (ROOT / 'db/076_GAP一覧をGLOBALGAPサイトで自動更新.sql').read_text(encoding='utf-8')
+SQL077 = (ROOT / 'db/077_GLOBALGAPの品目の確認.sql').read_text(encoding='utf-8')
 
 
 class GapGgapSqlTests(base.GapJgapSqlTests):
@@ -17,6 +18,8 @@ class GapGgapSqlTests(base.GapJgapSqlTests):
         super().setUpClass()
         cls.psql(SQL076)
         cls.psql(SQL076)  # 2回実行しても同じ
+        cls.psql(SQL077)
+        cls.psql(SQL077)
 
     # 075 のテストはもう一度は流さない
     test_targets = test_apply_rules = test_app_cannot_call_apply_and_import_keeps_newer = None
@@ -69,6 +72,16 @@ class GapGgapSqlTests(base.GapJgapSqlTests):
         self.assertEqual(self.psql("select string_agg(jgap_no||':'||certification,',' order by id) from public.qr_gap_auto_updates_v1199c174", True),
                          "4063061714947:GGAP,4063651718256:GGAP")
         self.assertEqual(out["summary"]["updated"], 2)
+
+    def test_item_missing_and_unknown_c177(self):
+        self.seed_g()
+        rows = [{"coop_name": "アグリルーツ", "item_name": "キャベツ", "ggn": "4063651718256", "result": "item_missing", "valid_to": "2027-12-21"},
+                {"coop_name": "マルタケ", "item_name": "人参", "ggn": "4063061957016", "result": "item_unknown"}]
+        out = self.gapply(rows)
+        self.assertEqual([x["status"] for x in out["report"]], ["item_missing", "item_unknown"])
+        self.assertEqual(self.exp("アグリルーツ", "キャベツ"), "2026-12-21")  # 品目にないものは延ばさない
+        self.gapply([{"coop_name": "アグリルーツ", "item_name": "キャベツ", "ggn": "4063651718256", "result": "certified", "valid_to": "2027-12-21"}])
+        self.assertIn("品目別の一覧で確認", self.psql("select jgap_items from public.qr_gap_auto_updates_v1199c174", True))
 
     def test_append_to_jgap_run_and_app_cannot_call(self):
         self.seed_g()

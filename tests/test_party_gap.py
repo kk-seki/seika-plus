@@ -213,17 +213,19 @@ class PartyGapBrowserTests(unittest.TestCase):
 
     def test_ggap_results_in_auto_check_card_c176(self):
         page = self.open_app()
-        page.evaluate("""()=>{window.__T.qr_gap_jgap_runs_v1199c174=[{id:4,run_at:'2026-12-01T00:43:00Z',days:60,summary:{updated:1,not_in_list:1,no_ggn:1,site_expired:1},
+        page.evaluate("""()=>{window.__T.qr_gap_jgap_runs_v1199c174=[{id:4,run_at:'2026-12-01T00:43:00Z',days:60,summary:{updated:1,not_in_list:1,no_ggn:1,site_expired:1,item_missing:1},
           report:[{coop_name:'アグリルーツ',item_name:'キャベツ',certification:'GGAP',expires_on:'2026-12-21',status:'updated',new_expires:'2027-12-21',jgap_name:'',jgap_no:'4063651718256'},
                   {coop_name:'丸西産業',item_name:'レタス',certification:'GGAP',expires_on:null,status:'not_in_list',new_expires:'2027-07-12',jgap_name:'Marunishi Sangyo Co., Ltd.',jgap_no:'4069453240773'},
                   {coop_name:'石嶋農園',item_name:'長葱',certification:'GGAP',expires_on:null,status:'no_ggn'},
-                  {coop_name:'マルタケ',item_name:'人参',certification:'GGAP',expires_on:'2027-01-25',status:'site_expired',jgap_no:'4063061957016'}]}]}""")
+                  {coop_name:'マルタケ',item_name:'人参',certification:'GGAP',expires_on:'2027-01-25',status:'site_expired',jgap_no:'4063061957016'},
+                  {coop_name:'NCTファームネット',item_name:'ロメイン',certification:'GGAP',expires_on:null,status:'item_missing',jgap_no:'4063061797575'}]}]}""")
         page.evaluate("()=>c130GapPage('')")
         page.wait_for_selector("text=JGAP・GLOBALG.A.P.サイトでの自動チェック")
         text = page.inner_text("#app")
         self.assertIn("自動で延ばした（1件）", text)
         self.assertIn("4063651718256", text)
-        self.assertIn("確かめてほしいもの（3件）", text)
+        self.assertIn("確かめてほしいもの（4件）", text)
+        self.assertIn("認証の品目にない", text)
         self.assertIn("SEIKA＋のGAP一覧にない（Excelだけ更新）", text)
         self.assertIn("ExcelにGGNがない", text)
         self.assertIn("サイトで認証が切れている", text)
