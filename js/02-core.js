@@ -186,7 +186,7 @@ year:"numeric",month:"2-digit",day:"2-digit"})}function ymdKey(d){return new Dat
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 /* ===== QRロット管理（入荷ロット単位） ===== */
 /* v1.10：QR対象品目マスタ、仕入れ担当者自動入力、荷姿別ロット、パレット別貼り紙、出庫/廃棄/調整、カメラ読取入口を追加。 */const QR_CONTAINER_TYPES=["ダンボール","コンテナ","紙袋","網コンテナ","鉄コンテナ","パレテーナ","フレコン"]
-;const QR_LARGE_CONTAINERS=["網コンテナ","鉄コンテナ","パレテーナ","フレコン"];const QR_NORMAL_CONTAINERS=["ダンボール","コンテナ","紙袋"]
+;const QR_LARGE_CONTAINERS=["網コンテナ","鉄コンテナ","パレテーナ"];const QR_NORMAL_CONTAINERS=["ダンボール","コンテナ","紙袋","フレコン"]
 ;const QR_STORAGE_LOCATIONS=["第2冷蔵庫","第3冷蔵庫","片岡冷蔵庫","その他"];const QR_ADJUST_REASONS=["実数合わせ","入力ミス","移動","廃棄","その他"]
 ;const QR_OUT_DESTINATIONS=["本社","埼玉","深谷","社外","荻沼","石岡冷凍","その他","廃棄","返品"];
 /* v1.199-c163 出庫先「返品」（仕入先・産地へ返す）と「廃棄」は、当日発注分／翌日発注分の区分がいらない。返品は理由（メモ）が必須 */
@@ -257,7 +257,7 @@ return QR_CONTAINER_TYPES.map(n=>`<option value="${esc(n)}" ${n===selected?"sele
 function qrFixedLocationOptions(selected=""){
 return`<option value="">選択</option>`+QR_STORAGE_LOCATIONS.map(n=>`<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("")
 }function qrIsLargeContainer(t){return QR_LARGE_CONTAINERS.includes(String(t||""))}function qrUnitForContainer(t){
-return qrIsLargeContainer(t)?"基":String(t||"")==="紙袋"?"袋":"ケース"}function qrLotUnit(l){
+return qrIsLargeContainer(t)?"基":String(t||"")==="紙袋"||String(t||"")==="フレコン"?"袋":"ケース"}function qrLotUnit(l){
 return String(l?.unit||"").trim()||qrUnitForContainer(l?.container_type||l?.containerType)}function qrLotManageType(t){
 return qrIsLargeContainer(t)?"large_container":"normal"}const QR_POTATO_DISPLAY_ORDER=["男爵","さやか","トヨシロ","オホーツクチップ","キタカムイ","メークイン","とうや","北海黄金"]
 ;function qrCanonicalPotatoVariety(name){const n=qrNormalizeName(name)
@@ -343,7 +343,7 @@ const type=document.getElementById("qrContainerType")?.value||"ダンボール",
 box.innerHTML=`<div class="notice"><b>大型容器ロット</b><div class="small">入荷基数＋総重量で管理します。重量が不明なら総重量は空欄で登録できます。</div></div><div class="row"><div><label class="label">入荷基数</label><input id="qrQty" type="number" step="1" class="input" placeholder="例：32"></div><div><label class="label">単位</label><input id="qrUnit" class="input" value="基" readonly></div></div><div class="row"><div><label class="label">総重量 kg</label><input id="qrTotalWeight" type="number" step="0.01" class="input" placeholder="未確定なら空欄"></div><div><label class="label">重量ステータス</label><select id="qrWeightStatus" class="input"><option value="未確定">未確定</option><option value="確定">確定</option></select></div></div>`
 }else{const unit=qrUnitForContainer(type),examples=unit==="袋"?"例：50":"例：200"
 ;box.innerHTML=`<div class="notice"><b>通常ロット</b><div class="small">数量＋量目で管理します。</div></div><div><label class="label">数量（${unit}・必須・数字のみ）</label><input id="qrQty" type="text" inputmode="decimal" class="input" placeholder="${examples}" autocomplete="off" data-seika-input-action="qrMakePalletRows" data-seika-input-args="%5B%5D"><input id="qrUnit" type="hidden" value="${unit}"><div class="small" style="margin-top:5px">単位は自動で「${unit}」になります。空白や複数の数字は入力できません（例：100 1 は不可）。</div></div><label class="label">量目（必須）</label><input id="qrPackWeight" type="text" inputmode="decimal" class="input" placeholder="例：15（自動でkg）" autocomplete="off" data-seika-blur-action="qrNormalizePackWeightInput" data-seika-blur-args="%5B%5D"><div class="small" style="margin-top:5px">ダンボール・コンテナ・紙袋は量目の入力が必須です。</div>${qrPalletInputsHtml()}`
-}}function qrStatusClass(st){return st==="削除済み"||st==="在庫なし"?"unset":st==="要確認"?"excess":"normal"}function qrLotQtyText(l,current=true){
+;if(type==="フレコン")box.insertAdjacentHTML("beforeend",c179HalfSectionHtml())}}function qrStatusClass(st){return st==="削除済み"||st==="在庫なし"?"unset":st==="要確認"?"excess":"normal"}function qrLotQtyText(l,current=true){
 const qty=Number((current?l.current_qty??l.current_quantity:l.received_qty??l.initial_quantity)||0),unit=qrLotUnit(l);return`${fmt(qty)} ${esc(unit)}`
 }function qrLotWeightText(l,current=true){const v=current?l.current_weight:l.total_weight;return v!==null&&v!==undefined&&v!==""?`${fmt(v)}kg`:"未確定"}
 function qrPerWeight(l){const total=Number(l.total_weight||0),initial=Number((l.received_qty??l.initial_quantity)||0)
@@ -380,13 +380,13 @@ async function qrSaveLotBase(){if(!canQrOperate())return alert("QR入庫の登�
 const itemRaw=document.getElementById("qrItemName").value.trim(),itemName=qrCanonicalNewLotItemName(itemRaw),containerType=document.getElementById("qrContainerType").value,large=qrIsLargeContainer(containerType),qtyRaw=String(document.getElementById("qrQty")?.value||""),qty=v162StrictPositiveNumber(qtyRaw)
 ;if(!itemName)return alert("品名はQR対象品目マスターから選択してください")
 ;if(!large&&qty===null)return v161FocusField("qrQty","数量は空白を含まない1つの正しい数字で入力してください（例：100 1 は登録できません）。")
-;if(!large&&v162RequiredPackWeight()===null)return v161FocusField("qrPackWeight","ダンボール・コンテナ・紙袋では量目を入力してください。")
+;if(!large&&v162RequiredPackWeight()===null)return v161FocusField("qrPackWeight","ダンボール・コンテナ・紙袋・フレコンでは量目を入力してください。")
 ;if(!qrIsManagedItemName(itemName))return alert("この品目はQR管理対象外のため登録できません。\n対象品目："+qrManagedItemList().map(r=>r.name).join("、"))
 ;if(!(qty>0))return alert(large?"入荷基数を入力してください":"数量を入力してください");const locEl=document.getElementById("qrLoc"),loc=locEl?.value||"";if(!loc){
 alert("保管場所を選択してください");locEl?.focus();return}
 const receivedDate=document.getElementById("qrReceivedDate").value||todayKey(),unit=qrUnitForContainer(containerType),supplier=document.getElementById("qrSupplier").value.trim(),cooperativeName=document.getElementById("qrCooperativeName")?.value.trim()||"",origin=qrNormalizeOrigin(document.getElementById("qrOrigin").value),purchaseStaffInfo=v1144ReadPurchaseStaff(),purchaseStaff=purchaseStaffInfo.display_name||null,packWeight=large?null:qrNormalizeKgValue(document.getElementById("qrPackWeight")?.value)||null,twEl=document.getElementById("qrTotalWeight"),totalWeight=large&&twEl&&twEl.value!==""&&twEl.value!==null?Number(twEl.value):null,weightStatus=large?document.getElementById("qrWeightStatus")?.value||"未確定":"確定"
 ;const currentWeight=large&&totalWeight?totalWeight:null,qrKey=qrMakeKey(),lotNo=qrLotNo(itemName,receivedDate),item=qrFindItemByName(itemName)||{},manageType=qrLotManageType(containerType),quantityLabel=large?`${fmt(qty)}基`:`${fmt(qty)}${unit}`
-;const pallets=!large?qrPalletQuantities():[];if(!qrPalletTotalMatchesLot(qty,pallets))return alert("パレット別数量の合計をロット全体数量と一致させてください")
+;const c179Halves=containerType==="フレコン"?c179ReadHalves(packWeight):[];if(c179Halves===null)return;const pallets=!large?qrPalletQuantities():[];if(!qrPalletTotalMatchesLot(qty,pallets))return alert("パレット別数量の合計をロット全体数量と一致させてください")
 ;const palletPrintOpts=pallets.length?{palletQtys:pallets,totalQty:qty,unit
 }:null,memoRaw=document.getElementById("qrMemo").value.trim(),memoForSave=memoRaw+qrPalletPrintMarker(palletPrintOpts);const row={lot_no:lotNo,
 qr_key:qrKey,item_id:item.id||null,item_name:itemName,origin:origin||null,...c170SupplierFix(itemName,supplier||null,cooperativeName||null),certification:v194CertValue("qrCertification"),
@@ -396,7 +396,7 @@ current_weight:currentWeight,weight_status:weightStatus,purchase_staff:purchaseS
 ;const meta=operationMeta("qr_lot_create_v185",{qrKey,itemName,qty});const ans=await callRpc("create_qr_lot_v185",{p_lot:row,
 p_operation_id:meta.operationId,p_device_meta:{deviceId:meta.deviceId,userAgent:navigator.userAgent||""},p_operation_meta:meta})
 ;if(!ans?.ok)throw new Error(ans?.message||"QR入庫を保存できませんでした");window.__v1181QrLotPersisted=true;await v194ApplyCertOnCreate(qrKey);qrSaveSupplierCandidate(supplier);qrSaveCooperativeCandidate(cooperativeName)
-;await qrPrintLot(qrKey,palletPrintOpts)}catch(e){throw new Error("作成に失敗しました："+e.message)}}async function qrFindLot(q){q=qrExtractKey(q)
+;await c179CreateHalves(row,c179Halves);await qrPrintLot(qrKey,palletPrintOpts)}catch(e){throw new Error("作成に失敗しました："+e.message)}}async function qrFindLot(q){q=qrExtractKey(q)
 ;if(!q)return null
 ;const rows=await qrSelect("qr_lots",`select=*&active=eq.true&or=(qr_key.eq.${encodeURIComponent(q)},lot_no.eq.${encodeURIComponent(q)})&limit=1`)
 ;return rows[0]||null}function qrExtractKey(v){if(typeof v==="object"&&v){return v.qr_key||v.lot_no||""}v=String(v||"").trim();try{
@@ -946,7 +946,7 @@ qrNote:`QRロットも対象です。${qrCountLocations(room).join("・")}の開
 alert(`QR在庫の取得に失敗したため、棚卸しを開始しませんでした。\n${e.message||e}`)}}function inventoryCountGuidePage(){setScreen("inventoryCountGuidePage")
 ;if(!canInventoryCountView())return home();const back=`<button class="btn btn2" style="width:100%" data-seika-click-action="inventoryCountHome" data-seika-click-args="%5B%5D">棚卸し画面へ戻る</button>`
 ;const step=(n,title,body,kind="")=>`<section class="card"><div class="itemHead"><b>STEP ${n}　${title}</b><span class="badge ${kind||"normal"}">${n}</span></div><div class="small" style="margin-top:8px">${body}</div></section>`
-;pageShell("棚卸しモードの使い方","開始前に流れを確認できます。ここで棚卸しデータは作成されません。",`${back}<div class="notice" style="margin-top:12px"><b>大切なこと</b><div class="small">「開始」「実数入力」「提出」の段階では通常在庫・QR在庫は変わりません。<b>管理者が「確定・反映」した時だけ</b>、棚卸し結果が在庫へ反映されます。</div></div><div style="margin-top:12px">${step("1","冷蔵庫を選んで開始","第2冷蔵庫または第3冷蔵庫の「開始」を押します。その時点の通常在庫・その他在庫・対象QRロットが棚卸し用に固定されます。開始後に入庫したQRロットは今回の対象には入りません。")} ${step("2","通常・その他在庫の実数を入力","品名ごとに実際に数えた数量を入力します。<b>0</b>は「数えた結果、在庫なし」、<b>空欄</b>は「まだ数えていない」です。空欄が残ると提出できません。")} ${step("3","QRロットを確認","「QRを連続読取」でQRを読み、実数を保存して次のQRへ進みます。棚卸し中に出庫した場合は「簡単出庫」に数量・出庫先・当日分/翌日分を記録します。大型容器（鉄コンテナ・網コンテナ・パレテーナ・フレコンなど）は、<b>入庫時総重量÷入庫基数で1基重量を算出し、棚卸し基数から重量を自動計算</b>します。入庫時の総重量または基数が未登録の場合だけ、棚卸し重量を入力します。QRも全ロット確認が必要です。")} ${step("4","未入力と差異を確認","未入力がないこと、帳簿数量と実数の差異、QRの簡単出庫内容を確認します。入力内容は途中保存され、棚卸しホームの「進行中・確認待ち」から再開できます。")} ${step("5","入力完了として提出","通常・その他・QRの全件入力後に提出します。提出後は入力がロックされ、管理者の確認待ちになります。在庫はまだ変わりません。")} ${step("6","管理者が確認・確定","管理者は差異を確認します。修正が必要なら「入力へ差戻し」で入力中に戻します。問題なければ「管理者として確定・反映」を押し、この時だけ通常在庫・その他在庫・QR在庫に反映されます。","excess")} ${step("7","履歴・間違えた場合","確定後は履歴に残り、差異表とExcel出力ができます。確定前に中止する場合は開始者または管理者が「破棄」（在庫へ影響なし）。確定後の誤りは管理者が「確定を取消」を行います。確定後に別の在庫更新がある場合は、安全のため自動取消できないことがあります。")}<section class="card"><b>記入票について</b><div class="small" style="margin-top:8px">「記入票」は紙に実数を書きながら数えるための一覧です。通常・その他は、明示的に分かる量目kg・開始時ケース数と、棚卸しケース数・合計kgの手書き欄を印刷します。基単位の大型容器は基数と重量の欄を分けます。QRロットは画面のQR連続読取で確認します。</div></section></div><div style="margin-top:12px">${back}</div>`)
+;pageShell("棚卸しモードの使い方","開始前に流れを確認できます。ここで棚卸しデータは作成されません。",`${back}<div class="notice" style="margin-top:12px"><b>大切なこと</b><div class="small">「開始」「実数入力」「提出」の段階では通常在庫・QR在庫は変わりません。<b>管理者が「確定・反映」した時だけ</b>、棚卸し結果が在庫へ反映されます。</div></div><div style="margin-top:12px">${step("1","冷蔵庫を選んで開始","第2冷蔵庫または第3冷蔵庫の「開始」を押します。その時点の通常在庫・その他在庫・対象QRロットが棚卸し用に固定されます。開始後に入庫したQRロットは今回の対象には入りません。")} ${step("2","通常・その他在庫の実数を入力","品名ごとに実際に数えた数量を入力します。<b>0</b>は「数えた結果、在庫なし」、<b>空欄</b>は「まだ数えていない」です。空欄が残ると提出できません。")} ${step("3","QRロットを確認","「QRを連続読取」でQRを読み、実数を保存して次のQRへ進みます。棚卸し中に出庫した場合は「簡単出庫」に数量・出庫先・当日分/翌日分を記録します。大型容器（鉄コンテナ・網コンテナ・パレテーナなど）は、<b>入庫時総重量÷入庫基数で1基重量を算出し、棚卸し基数から重量を自動計算</b>します。入庫時の総重量または基数が未登録の場合だけ、棚卸し重量を入力します。QRも全ロット確認が必要です。")} ${step("4","未入力と差異を確認","未入力がないこと、帳簿数量と実数の差異、QRの簡単出庫内容を確認します。入力内容は途中保存され、棚卸しホームの「進行中・確認待ち」から再開できます。")} ${step("5","入力完了として提出","通常・その他・QRの全件入力後に提出します。提出後は入力がロックされ、管理者の確認待ちになります。在庫はまだ変わりません。")} ${step("6","管理者が確認・確定","管理者は差異を確認します。修正が必要なら「入力へ差戻し」で入力中に戻します。問題なければ「管理者として確定・反映」を押し、この時だけ通常在庫・その他在庫・QR在庫に反映されます。","excess")} ${step("7","履歴・間違えた場合","確定後は履歴に残り、差異表とExcel出力ができます。確定前に中止する場合は開始者または管理者が「破棄」（在庫へ影響なし）。確定後の誤りは管理者が「確定を取消」を行います。確定後に別の在庫更新がある場合は、安全のため自動取消できないことがあります。")}<section class="card"><b>記入票について</b><div class="small" style="margin-top:8px">「記入票」は紙に実数を書きながら数えるための一覧です。通常・その他は、明示的に分かる量目kg・開始時ケース数と、棚卸しケース数・合計kgの手書き欄を印刷します。基単位の大型容器は基数と重量の欄を分けます。QRロットは画面のQR連続読取で確認します。</div></section></div><div style="margin-top:12px">${back}</div>`)
 }function inventoryCountExcelSafeText(v){const text=String(v??"");return/^[=+\-@]/.test(text)?"'"+text:text}function inventoryCountExcelNumber(v){
 const n=Number(v);return Number.isFinite(n)?yen(n):""}function inventoryCountQrExcelValues(l){
 const large=qrIsLargeContainer(l.containerType),actual=inventoryCountExcelNumber(l.actualQty),system=inventoryCountExcelNumber(l.systemQty),mode=qrCountLargeWeightMode(l),per=qrCountLargePerWeight(l),actualWeight=inventoryCountExcelNumber(qrCountActualWeight(l))
@@ -6512,3 +6512,27 @@ function c170SupplierFix(item,supplier,coop){const n=v=>String(v||"").normalize(
  if(String(item||"").includes("キャベツ")&&(/^ヴ[イィ]ポー?ト$/.test(n(supplier))||["富田農園","冨田農園"].includes(n(supplier))))return {supplier:"冨田農園",cooperative_name:"ヴィポート"};
  return {supplier,cooperative_name:coop}}
 window.c170SupplierFix=c170SupplierFix;
+
+/* c179：フレコンの半端（量目が少ないもの）。フレコンは通常ロット（数量×量目）。半端は1行ずつ別ロット（別QR）で同時に登録する。 */
+function c179HalfRowHtml(){return`<div class="row c179HalfRow"><div><label class="label">半端の数量（袋）</label><input class="input c179HalfQty" type="text" inputmode="decimal" placeholder="例：1" autocomplete="off"></div><div><label class="label">半端の量目（kg）</label><input class="input c179HalfWeight" type="text" inputmode="decimal" placeholder="例：600" autocomplete="off"></div></div>`}
+function c179HalfSectionHtml(){return`<div class="notice" id="c179Half" style="margin-top:10px"><b>半端（量目が少ないフレコン）</b><div class="small">上の数量・量目には、決まった量目のフレコンだけを入れます。量目が少ないものがあれば、ここに入れてください（なければ空欄のまま）。半端は量目ごとに別のQRで登録され、貼り紙も別に印刷できます。</div><div id="c179HalfRows">${c179HalfRowHtml()}</div><button type="button" class="btn secondary" style="margin-top:8px" ${seikaEventAttrs("click","c179AddHalfRow",[])}>＋半端の行を足す</button></div>`}
+function c179AddHalfRow(){document.getElementById("c179HalfRows")?.insertAdjacentHTML("beforeend",c179HalfRowHtml())}
+function c179ReadHalves(mainWeight){const out=[],main=parseFloat(String(mainWeight||"").replace(/[^0-9.]/g,""))
+;for(const r of document.querySelectorAll("#c179HalfRows .c179HalfRow")){const qRaw=String(r.querySelector(".c179HalfQty")?.value||"").trim(),wRaw=String(r.querySelector(".c179HalfWeight")?.value||"").trim()
+;if(!qRaw&&!wRaw)continue;const qty=v162StrictPositiveNumber(qRaw),w=v162StrictPositiveNumber(wRaw.replace(/\s*(kg|㎏|ｋｇ|キロ)$/i,""))
+;if(qty===null||!(qty>0)){alert("半端の数量を正しい数字で入れてください（例：1）");r.querySelector(".c179HalfQty")?.focus();return null}
+;if(w===null||!(w>0)){alert("半端の量目を正しい数字で入れてください（例：600）");r.querySelector(".c179HalfWeight")?.focus();return null}
+;if(main>0&&w>=main){alert(`半端の量目（${fmt(w)}kg）が、決まった量目（${fmt(main)}kg）以上になっています。確認してください。`);r.querySelector(".c179HalfWeight")?.focus();return null}
+;out.push({qty,weight:w})}return out}
+let c179PendingHalves=[]
+;function c179MakeKey(){return"QR"+qrDateCompact()+"-"+Math.random().toString(36).slice(2,6).toUpperCase()+String(Date.now()).slice(-4)}
+async function c179CreateHalves(mainRow,halves){c179PendingHalves=[];const keys=[];for(const h of halves||[]){const qrKey=c179MakeKey(),memoBase=qrVisibleMemo(mainRow.memo||"").trim()
+;const row={...mainRow,qr_key:qrKey,lot_no:qrLotNo(mainRow.item_name,mainRow.received_date),received_qty:h.qty,current_qty:h.qty,quantity_label:`${fmt(h.qty)}${mainRow.unit}`,pack_weight:qrNormalizeKgValue(String(h.weight))||`${h.weight}kg`,memo:(memoBase?memoBase+" ":"")+`半端（${mainRow.lot_no}と同時入荷）`}
+;const meta=operationMeta("qr_lot_create_v185",{qrKey,itemName:row.item_name,qty:h.qty})
+;const ans=await callRpc("create_qr_lot_v185",{p_lot:row,p_operation_id:meta.operationId,p_device_meta:{deviceId:meta.deviceId,userAgent:navigator.userAgent||""},p_operation_meta:meta})
+;if(!ans?.ok)throw new Error(`本体のロットは登録しましたが、半端（${fmt(h.qty)}袋・${fmt(h.weight)}kg）を登録できませんでした：${ans?.message||""}`);try{await v194ApplyCertOnCreate(qrKey)}catch(_){}
+;keys.push({qrKey,qty:h.qty,weight:h.weight})}c179PendingHalves=keys;return keys}
+/* 貼り紙PDFの画面に、半端の貼り紙ボタンを足す（品質評価のあとに出る画面でも出る） */
+function c179HalfPrintHtml(){if(!c179PendingHalves.length)return"";return`<div class="notice" id="c179HalfPrint" style="margin-top:12px;text-align:left"><b>半端の貼り紙</b><div class="small">半端は別のQRで登録しました。それぞれ貼り紙を作って印刷してください。</div>${c179PendingHalves.map(k=>`<button type="button" class="btn secondary" style="margin-top:6px;width:100%" ${seikaEventAttrs("click","qrPrintLot",[k.qrKey])}>半端 ${fmt(k.qty)}袋・${fmt(k.weight)}kg の貼り紙を作る</button>`).join("")}</div>`}
+const c179ShowPanelCore=v1111ShowQrPdfPanel;v1111ShowQrPdfPanel=function(...a){const r=c179ShowPanelCore.apply(this,a);try{const d=document.querySelector("#v1111QrPdfOverlay .v1111QrPdfDialog");if(d&&c179PendingHalves.length&&!d.querySelector("#c179HalfPrint")){const close=d.querySelector("[data-seika-click-action=v1111CloseQrPdfPanel]");const html=c179HalfPrintHtml();close?close.insertAdjacentHTML("beforebegin",html):d.insertAdjacentHTML("beforeend",html)}}catch(_){}return r}
+;window.c179AddHalfRow=c179AddHalfRow;window.qrPrintLot=window.qrPrintLot||qrPrintLot

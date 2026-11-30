@@ -1,6 +1,6 @@
 /* ===== v1.199-c113 埼玉・深谷QR出庫の当日数量訂正 ===== */
 (()=>{
-const DESTS=['埼玉','深谷'],BIG=['網コンテナ','鉄コンテナ','パレテーナ','フレコン'],LATER_OK=['出庫','取消','入庫・調整増','出庫・調整減','差分なし','調整','場所移動','重量確定','重量更新','ロット情報訂正'];
+const DESTS=['埼玉','深谷'],BIG=['網コンテナ','鉄コンテナ','パレテーナ'],LATER_OK=['出庫','取消','入庫・調整増','出庫・調整減','差分なし','調整','場所移動','重量確定','重量更新','ロット情報訂正'];
 let state=null,busy=false;
 const canCorrect=()=>['admin','worker'].includes(db?.role);
 const number=v=>{if(String(v??'').trim()==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null};

@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL = (ROOT / 'db/078_フレコンを大型容器に追加.sql').read_text(encoding='utf-8')
+SQL79 = (ROOT / 'db/079_フレコンを大型容器から外す.sql').read_text(encoding='utf-8')
 SCRATCH = Path('/tmp/jai-scratch/c178')
 TIMEOUT = 30
 
@@ -104,6 +105,18 @@ class FleconSqlTests(unittest.TestCase):
         self.assertEqual(self.q("select public.v188_apply_month_end_qr_adjustment('フレコン','','','',0,0,'','','','')"), 't')
         self.assertEqual(self.q("select public.list_qr_outbound_history_v1144('パレテーナ', null, true, 0, 0)"), 't')
         self.assertEqual(self.q("select public.list_qr_outbound_history_v1144('フレコン', null, true, 0, 0)"), 't')
+
+    def test_079_reverts_to_normal(self):
+        self.psql(SQL79); self.psql(SQL79)
+        try:
+            self.assertEqual(self.q("select public.hq_unit_for_v1400('フレコン')"), 'ケース')
+            self.assertEqual(self.q("select public.hq_unit_for_v1400('パレテーナ')"), 'kg')
+            self.assertEqual(self.q("select public.list_qr_outbound_history_v1144('フレコン', null, true, 0, 0)"), 'f')
+            self.assertEqual(self.q("select public.list_qr_outbound_history_v1144('パレテーナ', null, true, 0, 0)"), 't')
+            self.assertEqual(self.q("select count(*) from pg_proc where prosrc like '%フレコン%'"), '0')
+            self.assertIn('OK', self.psql(SQL79, True))
+        finally:
+            self.psql(SQL)
 
     def test_idempotent_and_check(self):
         self.psql(SQL)  # 3回目
