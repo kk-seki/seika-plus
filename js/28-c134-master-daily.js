@@ -38,10 +38,10 @@ const DAYS=7;
 let cache=null,cacheAt=0,loading=null;
 const ymd=d=>ymdKey(d);
 function c134Range(){const t=new Date();t.setHours(0,0,0,0);const to=new Date(t),from=new Date(t);from.setDate(from.getDate()-DAYS);return{from,to,fromKey:ymd(from),toKey:ymd(new Date(to.getTime()-864e5))}}
-/* c158：出庫の重さ。大型容器（網コンテナ・鉄コンテナ・パレテーナ・フレコン、またはロットの単位が「基」）は、伝票の実測kgを先に使う
+/* c158：出庫の重さ。大型容器（網コンテナ・鉄コンテナ・パレテーナ、またはロットの単位が「基」）は、伝票の実測kgを先に使う
    （伝票で直した実測 → 出庫画面で入れた実測〔operation_meta.slip.kg〕 → 出庫の重さ → ロットの量目×数。納品伝票と同じ順番）。
    ケースなどはこれまでどおり 出庫の重さ → ロットの量目×数 */
-const C158_BIG=["網コンテナ","鉄コンテナ","パレテーナ","フレコン"];
+const C158_BIG=["網コンテナ","鉄コンテナ","パレテーナ"];
 function c158IsBig(m,l){return C158_BIG.includes(String(m?.container_type||l?.container_type||"").trim())||String(l?.unit||m?.unit||"").trim()==="基"}
 function c158MoveKg(m,l,adj){
  if(c158IsBig(m,l)){const a=adj&&Number(adj.total_kg),sm=m?.operation_meta&&typeof m.operation_meta==="object"?Number(m.operation_meta.slip?.kg):NaN;

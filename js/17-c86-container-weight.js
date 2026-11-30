@@ -2,7 +2,7 @@
 /* ===== v1.199-c86 埼玉・深谷へ大型容器を出庫するときは総重量（kg）を必ず入力／入数（量目と違うときだけ）を入力 =====
    入れた値は出庫の記録（operation_meta.slip）に残し、伝票だけに使う。石岡の在庫の重さには使わない。 */
 (()=>{
-const DESTS=["埼玉","深谷"],HQ="本社",HQS=["本社","荻沼"],BIG=["網コンテナ","鉄コンテナ","パレテーナ","フレコン"],KEY="seika_c86_slip_meta";
+const DESTS=["埼玉","深谷"],HQ="本社",HQS=["本社","荻沼"],BIG=["網コンテナ","鉄コンテナ","パレテーナ"],KEY="seika_c86_slip_meta";
 let pending=null;
 function z2h(v){return String(v??"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))}
 function kgOf(v){const t=z2h(v).replace(/\s*(kg|㎏|キロ)$/i,"");if(t==="")return null;const n=Number(t);return n>0&&n<100000?Math.round(n*10)/10:NaN}
