@@ -1,3 +1,15 @@
+/* c181：Excel・PDFの部品（xlsx・exceljs・html2canvas・jsPDF、合わせて約1.9MB）は起動のときに読まず、ホームが出たあとに後から読む。
+   起動を速くするため。読み終わる前にボタンを押したときは、読み終わるのを待ってから動かす。自動テスト（webdriver）では今までどおり最初に読む。 */
+const SEIKA_LAZY_VENDORS=["vendor/xlsx-js-style-1.2.0.bundle.js","vendor/exceljs-4.4.0.min.js","vendor/html2canvas-1.4.1.min.js","vendor/jspdf-2.5.1.umd.min.js"];
+const seikaVendorHooks=[];let seikaVendorPromise=null;
+function seikaVendorsReady(){return typeof window.XLSX!=="undefined"&&typeof window.ExcelJS!=="undefined"&&typeof window.html2canvas==="function"&&!!(window.jspdf&&window.jspdf.jsPDF)}
+function seikaRunVendorHooks(){for(const h of seikaVendorHooks.splice(0)){try{h()}catch(e){console.warn("[部品]",e)}}}
+function seikaOnVendors(fn){seikaVendorHooks.push(fn);if(seikaVendorsReady())seikaRunVendorHooks()}
+function seikaLoadVendors(){if(seikaVendorsReady()){seikaRunVendorHooks();return Promise.resolve(true)}if(seikaVendorPromise)return seikaVendorPromise
+;seikaVendorPromise=SEIKA_LAZY_VENDORS.reduce((p,src)=>p.then(()=>{if(document.querySelector(`script[data-seika-vendor="${src}"]`))return;return new Promise(res=>{const s=document.createElement("script");s.src=src;s.dataset.seikaVendor=src;s.onload=()=>res();s.onerror=()=>{console.warn("[部品] 読み込めません",src);s.remove();res()};document.head.appendChild(s)})}),Promise.resolve())
+.then(()=>{const ok=seikaVendorsReady();if(ok)seikaRunVendorHooks();else seikaVendorPromise=null;return ok});return seikaVendorPromise}
+if(navigator.webdriver){for(const src of SEIKA_LAZY_VENDORS)document.write(`<script src="${src}" data-seika-vendor="${src}"><\/script>`)}
+else{window.addEventListener("load",()=>{const go=()=>seikaLoadVendors();if("requestIdleCallback" in window)requestIdleCallback(go,{timeout:2500});else setTimeout(go,1500)})}
 
 const SEIKA_DELEGATED_EVENTS=["click","change","input","blur","keydown"];
 function seikaEventAttrs(eventName,action,args=[]){
@@ -19,6 +31,7 @@ function seikaRunDelegated(eventName,event){
   const args=seikaDelegatedArgs(element.getAttribute(`data-seika-${eventName}-args`),element);
   if(!args)return;
   if(eventName==="keydown")args.push(event);
+  if((eventName==="click"||eventName==="change")&&!seikaVendorsReady())return seikaLoadVendors().then(()=>fn(...args));
   return fn(...args);
 }
 SEIKA_DELEGATED_EVENTS.forEach(eventName=>document.addEventListener(eventName,event=>seikaRunDelegated(eventName,event),eventName==="blur"));

@@ -45,7 +45,7 @@ function c56SetStorageFromSelect(i){const el=document.getElementById(`c56Loc_${i
 Object.assign(window,{c56SetStorageFromSelect,c56Regess,c56ApplyStorage});
 /* Android：横向きの貼り紙を、縦向きの紙に90度回して入れる（iPhone・PCは今のまま） */
 const c56Android=/Android/i.test(navigator.userAgent||"");
-if(c56Android&&typeof window.html2canvas==="function"&&window.jspdf&&typeof window.jspdf.jsPDF==="function"){
+function c56PatchAndroidPdf(){if(!(c56Android&&typeof window.html2canvas==="function"&&window.jspdf&&typeof window.jspdf.jsPDF==="function"))return;
  const h2c=window.html2canvas;
  window.html2canvas=async function(el,opts){const c=await h2c.apply(this,arguments);
   if(!(el&&el.classList&&(el.classList.contains("pdfSheet")||el.classList.contains("hqPdfPage")))||c.width<=c.height)return c;
@@ -60,4 +60,5 @@ if(c56Android&&typeof window.html2canvas==="function"&&window.jspdf&&typeof wind
   return doc};
  Object.assign(window.jspdf.jsPDF,J);window.jspdf.jsPDF.prototype=J.prototype;
 }
+if(typeof seikaOnVendors==="function")seikaOnVendors(c56PatchAndroidPdf);else c56PatchAndroidPdf();
 })();

@@ -36,9 +36,7 @@ CSS_LOAD_ORDER = [
     "./css/10-home-gradients.css", "./css/11-quality-tasks.css", "./css/12-honsha.css",
 ]
 SCRIPT_LOAD_ORDER = [
-    "vendor/xlsx-js-style-1.2.0.bundle.js", "vendor/exceljs-4.4.0.min.js",
     "./js/01-events.js", "vendor/html5-qrcode-2.3.8.min.js",
-    "vendor/html2canvas-1.4.1.min.js", "vendor/jspdf-2.5.1.umd.min.js",
     "./js/02-core.js", "./js/03-inventory.js", "./js/04-honsha.js",
     "./js/05-c52-qr-outbound.js", "./js/06-c55-qr-poster.js",
     "./js/07-c56-qr-storage.js", "./js/08-c64-daily-report.js",
