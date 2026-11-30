@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL_063 = next((ROOT / 'db').glob('063_*.sql')).read_text(encoding='utf-8')
+SQL_080 = (ROOT / 'db/080_動作の記録_通信は7日で消す.sql').read_text(encoding='utf-8')
 SCRATCH = Path('/tmp/jai-scratch/c152')
 TIMEOUT = 30
 ADMIN = '00000000-0000-0000-0000-000000000001'
@@ -131,6 +132,16 @@ class PerfSqlRuntimeTests(unittest.TestCase):
         self.psql("insert into public.app_perf_logs_v1199c152(at,kind) values (now()-interval '40 days','old')")
         self.assertEqual(self.send([{'kind': 'net', 'name': str(i)} for i in range(250)]), 200)
         self.assertEqual(self.val("select count(*) from public.app_perf_logs_v1199c152 where kind='old'"), '0')
+
+    def test_080_net_rows_kept_7_days_others_30(self):
+        self.psql("insert into public.app_perf_logs_v1199c152(at,kind) values (now()-interval '10 days','net'),(now()-interval '3 days','net'),(now()-interval '10 days','page'),(now()-interval '10 days','long')")
+        self.psql(SQL_080)
+        self.assertEqual(self.val("select string_agg(kind||':'||extract(day from now()-at)::int, ',' order by kind, at) from public.app_perf_logs_v1199c152"), 'long:10,net:3,page:10')
+        self.psql("insert into public.app_perf_logs_v1199c152(at,kind) values (now()-interval '8 days','net'),(now()-interval '31 days','page')")
+        self.send([{'kind': 'net', 'name': 'x'}])
+        self.assertEqual(self.val("select string_agg(kind||':'||extract(day from now()-at)::int, ',' order by kind, at) from public.app_perf_logs_v1199c152"), 'long:10,net:3,net:0,page:10')
+        self.assertIn('OK', self.psql(SQL_080, True))
+        self.psql(SQL_063)  # 元に戻す（ほかのテストは063のまま）
 
     def test_only_admin_reads_and_nobody_writes_directly(self):
         sql = SQL_063
