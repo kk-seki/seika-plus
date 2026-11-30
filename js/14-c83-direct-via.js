@@ -5,7 +5,7 @@
 (()=>{
 const {hqErr,hqLots,hqRpc,hqToday,hqLotCard,hqPrintBtn,HQ_CONTAINERS,hqSpecMemo,hqFocus}=window.c83Hq||{};
 const C83_RUNS=[{name:"配送便",time:"11時"},{name:"原料便",time:"12時"},{name:"市場便",time:"15時以降"}];
-const C83_BIG=window.c83Hq?.HQ_BIG_CONTAINERS||["網コンテナ","鉄コンテナ","パレテーナ"];
+const C83_BIG=window.c83Hq?.HQ_BIG_CONTAINERS||["網コンテナ","鉄コンテナ","パレテーナ","フレコン"];
 function c83Can(){return!!window.c83Hq&&["admin","worker"].includes(String(db?.role||""))}
 function c83Runs(){return(Array.isArray(db.c50ShipRuns)&&db.c50ShipRuns.length?db.c50ShipRuns:C83_RUNS).filter(r=>r&&r.name)}
 function c83AddDays(d,n){const t=new Date(d+"T00:00:00");t.setDate(t.getDate()+n);return ymdKey(t)}
@@ -39,7 +39,7 @@ async function c83ViaPage(msg=""){
  c83ContChanged();
 }
 function c83ContChanged(){const box=document.getElementById("c83QtyBox");if(!box)return;const big=C83_BIG.includes(document.getElementById("c83Cont")?.value||"");const mark=document.getElementById("c83PackMark");if(mark)mark.style.display=big?"none":"";const old=document.getElementById("c83Qty")?.value||"";
- box.innerHTML=big?`<label class="label" style="margin-top:10px">基数（必須）</label><input id="c83Qty" class="input" inputmode="numeric" value="${esc(old)}"><div class="small">網コンテナ・鉄コンテナ・パレテーナは、貼り紙の印刷のときに実測合計kgを入れます。</div>`:`<label class="label" style="margin-top:10px">数量（ケース・必須）</label><input id="c83Qty" class="input" inputmode="decimal" value="${esc(old)}">`}
+ box.innerHTML=big?`<label class="label" style="margin-top:10px">基数（必須）</label><input id="c83Qty" class="input" inputmode="numeric" value="${esc(old)}"><div class="small">網コンテナ・鉄コンテナ・パレテーナ・フレコンは、貼り紙の印刷のときに実測合計kgを入れます。</div>`:`<label class="label" style="margin-top:10px">数量（ケース・必須）</label><input id="c83Qty" class="input" inputmode="decimal" value="${esc(old)}">`}
 function c83ItemChanged(){const n=document.getElementById("c83Item")?.value;const it=(window.__c83Items||[]).find(x=>x.name===n);if(!it)return;const p=document.getElementById("c83Pack");if(p&&!p.value)p.value=it.pack_weight||"";const c=document.getElementById("c83Cont");if(c&&it.default_unit==="kg"&&!C83_BIG.includes(c.value)){c.value="網コンテナ";c83ContChanged()}}
 function c83DayChanged(){if(c83DateTouched)return;const d=document.getElementById("c83Date"),day=document.getElementById("c83Day")?.value;if(d)d.value=c83AddDays(hqToday(),day==="翌日便"?1:0)}
 function c83DateChanged(){c83DateTouched=true}
@@ -82,8 +82,8 @@ window.qrHome=qrHome;
 try{
  const sec={title:"本社直接入荷（石岡経由）を登録する",where:"QR在庫管理 → 本社直接入荷（石岡経由）",
   steps:["本社へ直接入荷する原料のうち、石岡を通って積み込むものに使います。石岡の入庫（QR入庫）はしません。",
-   "品目（本社の品目）・荷姿・数量を入れます。網コンテナ・鉄コンテナ・パレテーナは数量のかわりに基数を入れます。",
-   "量目・仕入先・産地を入れます（必須。網コンテナ・鉄コンテナ・パレテーナは量目を入れなくても登録できます）。単協名と規格は、必要なときだけ入れます。本社への便と当日便・翌日便を選びます。本社入荷日は当日便なら今日、翌日便なら明日が自動で入ります（変更できます）。",
+   "品目（本社の品目）・荷姿・数量を入れます。網コンテナ・鉄コンテナ・パレテーナ・フレコンは数量のかわりに基数を入れます。",
+   "量目・仕入先・産地を入れます（必須。網コンテナ・鉄コンテナ・パレテーナ・フレコンは量目を入れなくても登録できます）。単協名と規格は、必要なときだけ入れます。本社への便と当日便・翌日便を選びます。本社入荷日は当日便なら今日、翌日便なら明日が自動で入ります（変更できます）。",
    "「登録して貼り紙の印刷へ」を押すと貼り紙の印刷画面になります。大型容器は、ここで実測合計kgと基数を入れてから印刷します。",
    "貼り紙には「石岡経由」・便・出庫者が出ます。単協名は貼り紙に出ません。規格は20文字まで入力できます。入れたときは貼り紙の品名の右に出て、長い場合は文字の大きさを自動で調整します。"],
   check:"本社でまだ受け入れていない原料は、同じ画面の下に出ます。貼り紙の再印刷と取消はここからできます。",
