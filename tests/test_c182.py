@@ -22,5 +22,29 @@ class C182Tests(unittest.TestCase):
         self.assertEqual(got, {'hq_prep': 0, 'hq_worker': 0, 'hq_receiver': 0, 'hq_clerk': 0, 'admin': 1, 'worker': 1, 'buyer': 1, 'clerk': 1})
 
 
+    def test_c183_save_payload_skips_history_when_tables_ready(self):
+        import subprocess, json
+        js = (ROOT / 'js/03-inventory.js').read_text(encoding='utf-8')
+        tail = js[js.index('/* ===== c183'):]
+        prog = """
+        let db={role:'worker'};var window={};let historyTablesReady=false;
+        let v188RolePayload=function(p,role){return {...p}};
+        """ + tail + """
+        const p={records:[1],movements:[2],wasteRecords:[3],specialRecords:[4],inventoryCounts:{}};
+        const out=[];
+        out.push(Object.keys(v188RolePayload(p)).sort());
+        historyTablesReady=true;
+        out.push(Object.keys(v188RolePayload(p)).sort());
+        out.push(Object.keys(v188RolePayload(p,'admin')).sort());
+        out.push(Object.keys(v188RolePayload(p,'clerk')).sort());
+        console.log(JSON.stringify(out));
+        """
+        res = subprocess.run(['node', '-e', prog], capture_output=True, text=True, timeout=30)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        full = sorted(['records', 'movements', 'wasteRecords', 'specialRecords', 'inventoryCounts'])
+        slim = sorted(['specialRecords', 'inventoryCounts'])
+        self.assertEqual(json.loads(res.stdout), [full, slim, slim, full])
+
+
 if __name__ == '__main__':
     unittest.main()
