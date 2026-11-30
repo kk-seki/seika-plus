@@ -4,7 +4,7 @@
 const C74_DESTS=['本社','埼玉','深谷','荻沼'];
 function c74Weight(r){
  if(r.weight!==null&&r.weight!==undefined&&r.weight!=='')return Number(r.weight);
- if(['網コンテナ','鉄コンテナ','パレテーナ'].includes(String(r.container_type||'')))return null;
+ if(['網コンテナ','鉄コンテナ','パレテーナ','フレコン'].includes(String(r.container_type||'')))return null;
  if(/(^|\s)(kg|㎏|キロ)(\s|$)/i.test(String(r.unit||'')))return Number(r.qty||0);
  const pack=Number(String(r.pack_weight??'').replace(/[^0-9.]/g,''));
  return String(r.pack_weight??'').replace(/[^0-9.]/g,'')&&Number.isFinite(pack)?Number(r.qty||0)*pack:null;
