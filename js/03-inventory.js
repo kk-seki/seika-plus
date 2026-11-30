@@ -6418,3 +6418,10 @@ window.qrSelect=qrSelect;
  window.home=home;
 })();
 
+
+/* ===== c182：本社の人は石岡の在庫の履歴（在庫の記録・廃棄・在庫の動き）を使わないので、起動のときに読まない ===== */
+(function(){
+ const base=loadHistoryTablesToDb;
+ loadHistoryTablesToDb=async function(){if(/^hq_/.test(String(db?.role||"")))return;return base.apply(this,arguments)};
+ window.loadHistoryTablesToDb=loadHistoryTablesToDb;
+})();
