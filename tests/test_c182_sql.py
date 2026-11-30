@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SQL81 = (ROOT / 'db/081_起動を軽くする_本社は在庫の記録を読まない.sql').read_text(encoding='utf-8')
+SQL81 = (ROOT / 'db/081_起動を軽くする_重複した記録を渡さない.sql').read_text(encoding='utf-8')
 SQL82 = (ROOT / 'db/082_週間データを速くする.sql').read_text(encoding='utf-8')
 BASE = (ROOT / 'db/000_基準_2026-10.sql').read_text(encoding='utf-8')
 _i = BASE.index('FUNCTION public.qr_lot_daily_state_v1211')
@@ -20,6 +20,7 @@ SCRATCH = Path('/tmp/jai-scratch/c182')
 TIMEOUT = 60
 HQ = '00000000-0000-0000-0000-0000000000a1'
 WK = '00000000-0000-0000-0000-0000000000a2'
+CL = '00000000-0000-0000-0000-0000000000a3'
 
 
 def find_pg_bin():
@@ -37,10 +38,13 @@ SCHEMA = r"""
 create schema if not exists auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 create table public.profiles(id uuid primary key, role text, active boolean default true);
-insert into public.profiles values ('00000000-0000-0000-0000-0000000000a1','hq_prep',true),('00000000-0000-0000-0000-0000000000a2','worker',true);
+insert into public.profiles values ('00000000-0000-0000-0000-0000000000a1','hq_prep',true),('00000000-0000-0000-0000-0000000000a2','worker',true),('00000000-0000-0000-0000-0000000000a3','clerk',true);
 create function public.is_active_user() returns boolean language sql stable as $$ select exists(select 1 from public.profiles where id=auth.uid() and active) $$;
 create table public.app_state(id text primary key, data jsonb, version bigint default 1, updated_at timestamptz default now());
-insert into public.app_state values ('s', '{"users":[{"id":"u","password":"x","name":"a"}],"records":[1],"specialRecords":[2],"wasteRecords":[3],"inventoryCounts":{"sessions":[]},"operationLogs":[4],"movements":[5],"items":[6],"qrManagedItems":[7],"settings":{"a":1}}');
+insert into public.app_state values ('s', '{"users":[{"id":"u","password":"x","name":"a"}],"records":[{"id":"r1"},{"id":"r2"},{"id":"r3"}],"specialRecords":[2],"wasteRecords":[{"id":"w1"},{"id":"w2"}],"inventoryCounts":{"sessions":[]},"operationLogs":[4],"movements":[{"id":"m1"}],"items":[6],"qrManagedItems":[7],"settings":{"a":1}}');
+create table public.inventory_records(id text primary key); insert into public.inventory_records values ('r1'),('r3');
+create table public.waste_records(id uuid primary key); 
+create table public.inventory_movements(id text primary key); insert into public.inventory_movements values ('m1');
 create table public.qr_lots(id text primary key, qr_key text, lot_no text, received_date text, created_at timestamptz, updated_at timestamptz, received_qty numeric, initial_quantity numeric, storage_location text);
 create table public.qr_lot_movements(id text primary key, lot_id text, qr_key text, lot_no text, occurred_at timestamptz, created_at timestamptz, updated_at timestamptz, movement_type text, storage_location text, after_quantity numeric, before_quantity numeric, qty numeric, quantity numeric);
 create table public.qr_lot_monthly_snapshots(lot_id text, target_month text, quantity numeric, storage_location text, deleted boolean);
@@ -131,10 +135,18 @@ class C182SqlTests(unittest.TestCase):
     def test_081_hq_gets_slim_state_others_full(self):
         hq = json.loads(self.q("select public.get_app_state_v187('s')", HQ))
         wk = json.loads(self.q("select public.get_app_state_v187('s')", WK))
+        cl = json.loads(self.q("select public.get_app_state_v187('s')", CL))
         for k in ('records', 'specialRecords', 'wasteRecords', 'inventoryCounts', 'operationLogs', 'movements'):
             self.assertNotIn(k, hq['data'])
+            self.assertIn(k, cl['data'])
+        # 履歴の表にあるものは渡さない・まだ無いものだけ渡す
+        self.assertEqual(wk['data']['records'], [{'id': 'r2'}])
+        self.assertEqual(wk['data']['wasteRecords'], [{'id': 'w1'}, {'id': 'w2'}])
+        self.assertEqual(wk['data']['movements'], [])
+        self.assertEqual(len(cl['data']['records']), 3)
+        for k in ('specialRecords', 'inventoryCounts', 'operationLogs'):
             self.assertIn(k, wk['data'])
-        for d in (hq['data'], wk['data']):
+        for d in (hq['data'], wk['data'], cl['data']):
             self.assertEqual(d['items'], [6]); self.assertEqual(d['qrManagedItems'], [7])
             self.assertEqual(d['users'], [{'id': 'u', 'name': 'a'}])
         self.assertTrue(hq['ok']); self.assertEqual(hq['version'], 1)
