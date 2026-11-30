@@ -6425,3 +6425,17 @@ window.qrSelect=qrSelect;
  loadHistoryTablesToDb=async function(){if(/^hq_/.test(String(db?.role||"")))return;return base.apply(this,arguments)};
  window.loadHistoryTablesToDb=loadHistoryTablesToDb;
 })();
+
+/* ===== c183：保存を軽くする。在庫の記録・廃棄・在庫の動きは履歴の表に別に保存しているので、
+   履歴の表を読めているときは、アプリのデータの保存（毎回 約1.2MB）には入れない。表を読めていないときは今までどおり入れる。 ===== */
+(function(){
+ if(typeof v188RolePayload!=="function")return;
+ const base=v188RolePayload;
+ v188RolePayload=function(payload,role){
+  const out=base.apply(this,arguments),r=role===undefined?db?.role:role;
+  let ready=false;try{ready=historyTablesReady===true}catch(_){}
+  if(ready&&(r==="admin"||r==="worker")){delete out.records;delete out.movements;delete out.wasteRecords}
+  return out;
+ };
+ window.v188RolePayload=v188RolePayload;
+})();
