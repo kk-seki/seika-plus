@@ -2899,7 +2899,9 @@ alert("QR在庫Excelは管理者・青果社員・事務員のみ利用できま
 ;if(v1100CanQrExcel()&&actions&&!document.getElementById("v199QrExcelButtonHome"))actions.insertAdjacentHTML("beforeend",'<button id="v199QrExcelButtonHome" class="btn homeBtnReport" data-seika-click-action="v199QrExcelPage" data-seika-click-args="%5B%5D">QR在庫 Excel出力</button>')
 };
 /* ===== v1.199-c75 済みの月は「月次処理履歴を表示」に折りたたむ ===== */
-function c75ArchiveDone(a){const st=String(a?.status||'');return (st==='deleted'||(st==='excel_saved'&&!(a?.purge_eligible&&canAdmin())))}
+function c75ArchiveDone(a){const st=String(a?.status||'');return (st==='deleted'||(st==='excel_saved'&&!(c185PurgeEligible(a)&&canAdmin())))}
+/* c185：月の一覧は purge_eligible を返さないので、3か月たったか（v1101Deletable）で判断する。ホームの「整理ができます」と同じ条件 */
+function c185PurgeEligible(a){if(a&&typeof a.purge_eligible==='boolean')return a.purge_eligible;const k=String(a?.target_month||'').slice(0,7);return !!k&&typeof v1101Deletable==='function'&&v1101Deletable(k)}
 function c75ArchiveList(rows,card){if(!rows.length)return '<div class="notice" style="margin-top:12px">対象履歴はありません。</div>';const open=rows.filter(a=>!c75ArchiveDone(a)),done=rows.filter(c75ArchiveDone);return `${open.length?open.map(card).join(''):'<div class="notice" style="margin-top:12px">対応が必要な月はありません。</div>'}${done.length?`<details style="margin-top:12px"><summary class="btn btn2" style="display:block;cursor:pointer">月次処理履歴を表示</summary>${done.map(card).join('')}</details>`:''}`}
 /* ===== v1.101 廃棄・QR 月次Excel保存管理 ===== */let v1101Archives={waste:[],qr:[],trimming:[]};function v1101MonthDate(key){
 return`${String(key||"").slice(0,7)}-01`}function v1101ArchiveStatusLabel(st){
