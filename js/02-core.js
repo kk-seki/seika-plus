@@ -278,12 +278,15 @@ normal:normalUnique,potatoes:[...preferred,...potatoes.sort((a,b)=>a.localeCompa
 const groups=qrAllowedItemGroups();return[...groups.normal,...groups.potatoes]}function qrStrictItemName(name){
 const key=qrNormalizeName(name),canonical=qrCanonicalPotatoVariety(name),found=qrAllowedItemNames().find(x=>qrNormalizeName(x)===qrNormalizeName(canonical||key))
 ;return found||""}function qrCanonicalNewLotItemName(name){const selected=qrStrictItemName(name);if(!selected)return""
-;const required=QR_REQUIRED_CANONICAL_RULES.find(rule=>qrManagedItemMatches(rule,selected));return required?required.name:selected}
+;const required=QR_REQUIRED_CANONICAL_RULES.find(rule=>qrManagedItemMatches(rule,selected));return required?required.name:c184CanonicalItem(selected)}
 function qrItemOptionHtml(name,current){
 return`<option value="${esc(name)}" ${qrNormalizeName(name)===qrNormalizeName(current)?"selected":""}>${esc(name)}</option>`}
 function qrItemOptions(selected="",grouped=false){const current=qrStrictItemName(selected)||String(selected||"").trim(),groups=qrAllowedItemGroups()
 ;if(!grouped)return[...groups.normal,...groups.potatoes].map(name=>qrItemOptionHtml(name,current)).join("")
-;return`${groups.normal.length?`<optgroup label="通常品目">${groups.normal.map(name=>qrItemOptionHtml(name,current)).join("")}</optgroup>`:""}<optgroup label="じゃがいも（品種）">${groups.potatoes.map(name=>qrItemOptionHtml(name,current)).join("")}</optgroup>`
+/* c184：QR入庫では、同じ物の別名（リーフ・シメジ・ナスなど）は出さず正式名だけにする。じゃが芋は1つにまとめ、選ぶと品種の欄が開く */
+;const cur=c184CanonicalItem(current),aliasKeys=c184AliasKeys(),normal=groups.normal.filter(n=>!aliasKeys.has(qrNormalizeName(n)))
+;const isPotato=!!qrCanonicalPotatoVariety(cur)&&groups.potatoes.some(n=>qrNormalizeName(n)===qrNormalizeName(cur))
+;return`${normal.map(name=>qrItemOptionHtml(name,cur)).join("")}<option value="${C184_POTATO}" ${isPotato?"selected":""}>じゃが芋（選ぶと品種が出ます）</option>`
 }const QR_PREFECTURE_ORIGIN_MAP={北海道:"北海道",青森:"青森県産",岩手:"岩手県産",宮城:"宮城県産",秋田:"秋田県産",山形:"山形県産",福島:"福島県産",茨城:"茨城県産",栃木:"栃木県産",群馬:"群馬県産",埼玉:"埼玉県産",
 千葉:"千葉県産",東京:"東京都産",神奈川:"神奈川県産",新潟:"新潟県産",富山:"富山県産",石川:"石川県産",福井:"福井県産",山梨:"山梨県産",長野:"長野県産",岐阜:"岐阜県産",静岡:"静岡県産",愛知:"愛知県産",三重:"三重県産",滋賀:"滋賀県産",
 京都:"京都府産",大阪:"大阪府産",兵庫:"兵庫県産",奈良:"奈良県産",和歌山:"和歌山県産",鳥取:"鳥取県産",島根:"島根県産",岡山:"岡山県産",広島:"広島県産",山口:"山口県産",徳島:"徳島県産",香川:"香川県産",愛媛:"愛媛県産",高知:"高知県産",
@@ -378,7 +381,7 @@ pageShell("QR入庫","品目と数量を入力して登録します",`<div class
 ;document.querySelector(".appShell")?.classList.add("qrCreateScreen");qrRenderContainerFields();qrUpdateCooperativeSuggestions()}
 async function qrSaveLotBase(){if(!canQrOperate())return alert("QR入庫の登録権限がありません");try{
 const itemRaw=document.getElementById("qrItemName").value.trim(),itemName=qrCanonicalNewLotItemName(itemRaw),containerType=document.getElementById("qrContainerType").value,large=qrIsLargeContainer(containerType),qtyRaw=String(document.getElementById("qrQty")?.value||""),qty=v162StrictPositiveNumber(qtyRaw)
-;if(!itemName)return alert("品名はQR対象品目マスターから選択してください")
+;if(itemRaw===C184_POTATO){c184ShowPotatoBox("");document.getElementById("c184Potato")?.focus();return alert("じゃが芋の品種を選んでください")};if(!itemName)return alert("品名はQR対象品目マスターから選択してください")
 ;if(!large&&qty===null)return v161FocusField("qrQty","数量は空白を含まない1つの正しい数字で入力してください（例：100 1 は登録できません）。")
 ;if(!large&&v162RequiredPackWeight()===null)return v161FocusField("qrPackWeight","ダンボール・コンテナ・紙袋・フレコンでは量目を入力してください。")
 ;if(!qrIsManagedItemName(itemName))return alert("この品目はQR管理対象外のため登録できません。\n対象品目："+qrManagedItemList().map(r=>r.name).join("、"))
@@ -6536,3 +6539,29 @@ async function c179CreateHalves(mainRow,halves){c179PendingHalves=[];const keys=
 function c179HalfPrintHtml(){if(!c179PendingHalves.length)return"";return`<div class="notice" id="c179HalfPrint" style="margin-top:12px;text-align:left"><b>半端の貼り紙</b><div class="small">半端は別のQRで登録しました。それぞれ貼り紙を作って印刷してください。</div>${c179PendingHalves.map(k=>`<button type="button" class="btn secondary" style="margin-top:6px;width:100%" ${seikaEventAttrs("click","qrPrintLot",[k.qrKey])}>半端 ${fmt(k.qty)}袋・${fmt(k.weight)}kg の貼り紙を作る</button>`).join("")}</div>`}
 const c179ShowPanelCore=v1111ShowQrPdfPanel;v1111ShowQrPdfPanel=function(...a){const r=c179ShowPanelCore.apply(this,a);try{const d=document.querySelector("#v1111QrPdfOverlay .v1111QrPdfDialog");if(d&&c179PendingHalves.length&&!d.querySelector("#c179HalfPrint")){const close=d.querySelector("[data-seika-click-action=v1111CloseQrPdfPanel]");const html=c179HalfPrintHtml();close?close.insertAdjacentHTML("beforebegin",html):d.insertAdjacentHTML("beforeend",html)}}catch(_){}return r}
 ;window.c179AddHalfRow=c179AddHalfRow;window.qrPrintLot=window.qrPrintLot||qrPrintLot
+
+/* ===== c184：QR入庫の品目の選び方 ===== */
+const C184_POTATO="__c184_potato__";let c184PotatoUse=null
+;function c184AliasKeys(){const keys=new Set();for(const r of qrManagedItemList()){if(r?.match==="group")continue;const nm=qrNormalizeName(r?.name||r?.item_name||"");for(const a of r?.aliases||[]){const k=qrNormalizeName(a);if(k&&k!==nm)keys.add(k)}}return keys}
+function c184CanonicalItem(name){const raw=String(name||"").trim(),k=qrNormalizeName(raw);if(!k)return raw;for(const r of qrManagedItemList()){const nm=String(r?.name||r?.item_name||"").trim()
+;if(!nm||r?.match==="group")continue;if(qrNormalizeName(nm)===k)return nm;if((r?.aliases||[]).some(a=>qrNormalizeName(a)===k))return nm}return raw}
+/* 品種の並び：この1年によく入ったもの順。入っていないものは下（いつもの並び→あいうえお順） */
+function c184PotatoOrder(){const base=qrAllowedItemGroups().potatoes,use=c184PotatoUse||{};const idx=new Map(base.map((n,i)=>[n,i]))
+;return[...base].sort((a,b)=>(use[qrNormalizeName(b)]||0)-(use[qrNormalizeName(a)]||0)||idx.get(a)-idx.get(b))}
+async function c184LoadPotatoUse(){if(c184PotatoUse)return c184PotatoUse;const since=new Date(Date.now()-365*864e5).toISOString().slice(0,10),names=qrAllowedItemGroups().potatoes
+;try{const rows=await qrSelect("qr_lots",`select=item_name&received_date=gte.${since}&item_name=in.(${names.map(n=>'"'+encodeURIComponent(n)+'"').join(",")})&limit=5000`);const use={}
+;for(const r of rows||[]){const k=qrNormalizeName(qrCanonicalPotatoVariety(r.item_name)||r.item_name);use[k]=(use[k]||0)+1}c184PotatoUse=use}catch(_){c184PotatoUse={}}return c184PotatoUse}
+function c184PotatoBoxHtml(cur){const list=c184PotatoOrder(),use=c184PotatoUse||{}
+;return`<label class="label">じゃが芋の品種 <span class="danger">必須</span></label><select id="c184Potato" class="input" ${seikaEventAttrs("change","c184PickPotato",[])}><option value="">品種を選んでください</option>${list.map(n=>{const c=use[qrNormalizeName(n)]||0
+;return`<option value="${esc(n)}" ${qrNormalizeName(n)===qrNormalizeName(cur)?"selected":""}>${esc(n)}${c?`（この1年 ${c}件）`:""}</option>`}).join("")}</select><div class="small" style="margin-top:5px">よく入る品種ほど上に出ます。</div>`}
+function c184ShowPotatoBox(cur=""){const sel=document.getElementById("qrItemName");if(!sel)return;let box=document.getElementById("c184PotatoBox")
+;if(!box){box=document.createElement("div");box.id="c184PotatoBox";box.style.marginTop="10px";sel.insertAdjacentElement("afterend",box)}box.innerHTML=c184PotatoBoxHtml(cur)
+;if(!c184PotatoUse)c184LoadPotatoUse().then(()=>{const b=document.getElementById("c184PotatoBox");if(b){const v=document.getElementById("c184Potato")?.value||cur;b.innerHTML=c184PotatoBoxHtml(v)}})}
+function c184HidePotatoBox(){document.getElementById("c184PotatoBox")?.remove();const sel=document.getElementById("qrItemName");sel?.querySelector("option[data-c184-variety]")?.remove()}
+function c184PickPotato(){const sel=document.getElementById("qrItemName"),v=document.getElementById("c184Potato")?.value||"";if(!sel)return
+;sel.querySelector("option[data-c184-variety]")?.remove();if(v){const o=document.createElement("option");o.value=v;o.textContent=`じゃが芋：${v}`;o.dataset.c184Variety="1";sel.appendChild(o);sel.value=v}else sel.value=C184_POTATO
+;try{(window.qrAutoFillStaff||qrAutoFillStaff)()}catch(_){}}
+/* 品目を選んだとき：じゃが芋なら品種の欄を開く。ほかの品目なら閉じる（ほかの処理より先に動くよう、捕まえる段階で見る） */
+function c184OnItemChange(sel){if(!sel)return;const v=sel.value,isVariety=!!sel.selectedOptions?.[0]?.dataset?.c184Variety;if(v===C184_POTATO){if(!document.getElementById("c184PotatoBox"))c184ShowPotatoBox("")}else if(!isVariety)c184HidePotatoBox()}
+document.addEventListener("change",e=>{if(e.target?.id==="qrItemName")c184OnItemChange(e.target)},true)
+;Object.assign(window,{c184PickPotato,c184ShowPotatoBox,c184OnItemChange})
