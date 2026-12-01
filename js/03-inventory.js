@@ -6439,3 +6439,24 @@ window.qrSelect=qrSelect;
  };
  window.v188RolePayload=v188RolePayload;
 })();
+
+/* ===== c186：保存を軽くする②。前回クラウドと合わせた内容（同期基準）と同じ版のときは、変わった項目だけを送る。
+   サーバーのその版の中身は同期基準と同じなので、全部送ったときと結果は同じ。版が違う・基準が無い・事務のときは今までどおり全部送る。 ===== */
+(function(){
+ if(typeof v188SendSyncItem!=="function")return;
+ const base=v188SendSyncItem;
+ window.c186LastSentKeys=null;
+ v188SendSyncItem=async function(item,payload,expectedVersion){
+  let send=payload;
+  try{
+   const b=typeof v188ReadBase==="function"?v188ReadBase():null;
+   if(db?.role!=="clerk"&&b&&b.payload&&typeof b.payload==="object"&&(typeof V188_SYNC_SCHEMA==="undefined"||b.schema===V188_SYNC_SCHEMA)&&Number(b.version)===Number(expectedVersion)&&payload&&typeof payload==="object"){
+    const out={};for(const k of Object.keys(payload)){if(!Object.prototype.hasOwnProperty.call(b.payload,k)||!v188Equal(payload[k],b.payload[k]))out[k]=payload[k]}
+    send=out;
+   }
+  }catch(_){send=payload}
+  window.c186LastSentKeys=Object.keys(v188RolePayload(send));
+  return base.call(this,item,send,expectedVersion);
+ };
+ window.v188SendSyncItem=v188SendSyncItem;
+})();

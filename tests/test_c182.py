@@ -46,5 +46,34 @@ class C182Tests(unittest.TestCase):
         self.assertEqual(json.loads(res.stdout), [full, slim, slim, full])
 
 
+    def test_c186_send_only_changed_keys_when_base_matches(self):
+        import subprocess, json
+        js = (ROOT / 'js/03-inventory.js').read_text(encoding='utf-8')
+        tail = js[js.index('/* ===== c186'):]
+        prog = """
+        let db={role:'worker'};var window={};const V188_SYNC_SCHEMA=3;let BASE=null;
+        const v188Equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+        const v188ReadBase=()=>BASE;
+        const v188RolePayload=(p)=>({...p});
+        let got=[];let v188SendSyncItem=async function(item,payload,v){got.push(Object.keys(payload).sort());return {ok:true}};
+        """ + tail + """
+        (async()=>{
+          const p={specialRecords:[1,2],inventoryCounts:{s:1},qrManagedItems:[{n:'a'}],operationLogs:[9]};
+          await v188SendSyncItem({}, p, 5);                                   // 基準なし→全部
+          BASE={schema:3,version:5,payload:{specialRecords:[1,2],inventoryCounts:{s:1},qrManagedItems:[{n:'a'}],operationLogs:[8]}};
+          await v188SendSyncItem({}, p, 5);                                   // 同じ版→変わった項目だけ
+          await v188SendSyncItem({}, p, 6);                                   // 版が違う→全部
+          BASE={schema:2,version:5,payload:p};await v188SendSyncItem({}, p, 5); // 基準の形が古い→全部
+          BASE={schema:3,version:5,payload:{specialRecords:[1,2]}};await v188SendSyncItem({}, p, 5); // 基準に無い項目は送る
+          db.role='clerk';BASE={schema:3,version:5,payload:p};await v188SendSyncItem({}, p, 5); // 事務→全部
+          console.log(JSON.stringify(got));
+        })();
+        """
+        res = subprocess.run(['node', '-e', prog], capture_output=True, text=True, timeout=30)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        full = sorted(['specialRecords', 'inventoryCounts', 'qrManagedItems', 'operationLogs'])
+        self.assertEqual(json.loads(res.stdout), [full, ['operationLogs'], full, full, sorted(['inventoryCounts', 'qrManagedItems', 'operationLogs']), full])
+
+
 if __name__ == '__main__':
     unittest.main()
