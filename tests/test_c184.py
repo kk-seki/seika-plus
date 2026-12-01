@@ -36,22 +36,22 @@ class C184Tests(unittest.TestCase):
 
     def test_item_list_and_potato_box(self):
         page = self.open_app("worker")
-        page.evaluate("""()=>{const add=[{name:'茄子',aliases:['なす','長茄子','ナス']},{name:'しめじ',aliases:['シメジ']},{name:'青梗菜',aliases:['チンゲン菜']}]
+        page.evaluate("""()=>{const add=[{name:'茄子',aliases:['なす','ナス']},{name:'長茄子',aliases:[]},{name:'しめじ',aliases:['シメジ']},{name:'青梗菜',aliases:['チンゲン菜']}]
           ;for(const r of add)if(!db.qrManagedItems.some(x=>x.name===r.name))db.qrManagedItems.push({...r,id:'t_'+r.name,group:'',active:true})
           ;const g=db.qrManagedItems.find(x=>x.name==='グリーンリーフ');if(g)g.aliases=['グリーンカール','リーフレタス','リーフ'];const sn=db.qrManagedItems.find(x=>x.name==='サニーレタス');if(sn)sn.aliases=['サニー']}""")
         page.evaluate("()=>qrCreatePage()")
         page.locator("#qrItemName").wait_for()
         page.wait_for_timeout(200)
         opts = page.evaluate("()=>[...document.querySelectorAll('#qrItemName option')].map(o=>o.value)")
-        for official in ("グリーンリーフ", "しめじ", "茄子", "サニーレタス", "青梗菜"):
+        for official in ("グリーンリーフ", "しめじ", "茄子", "長茄子", "サニーレタス", "青梗菜"):
             self.assertIn(official, opts)
-        for alias in ("リーフ", "グリーンカール", "リーフレタス", "シメジ", "ナス", "なす", "長茄子", "サニー", "チンゲン菜"):
+        for alias in ("リーフ", "グリーンカール", "リーフレタス", "シメジ", "ナス", "なす", "サニー", "チンゲン菜"):
             self.assertNotIn(alias, opts)
         for variety in ("男爵", "トヨシロ", "メークイン"):
             self.assertNotIn(variety, opts)
         self.assertEqual(page.locator("#qrItemName optgroup").count(), 0)
         self.assertIn("__c184_potato__", opts)
-        self.assertEqual(page.evaluate("()=>[qrCanonicalNewLotItemName('ナス'),qrCanonicalNewLotItemName('シメジ'),qrCanonicalNewLotItemName('リーフ'),qrCanonicalNewLotItemName('男爵')]"), ["茄子", "しめじ", "グリーンリーフ", "男爵"])
+        self.assertEqual(page.evaluate("()=>[qrCanonicalNewLotItemName('ナス'),qrCanonicalNewLotItemName('シメジ'),qrCanonicalNewLotItemName('リーフ'),qrCanonicalNewLotItemName('男爵'),qrCanonicalNewLotItemName('長茄子')]"), ["茄子", "しめじ", "グリーンリーフ", "男爵", "長茄子"])
         # じゃが芋を選ぶと品種の欄が開く。よく入る品種が上
         page.evaluate("()=>{c184PotatoUse={[qrNormalizeName('とうや')]:23,[qrNormalizeName('トヨシロ')]:12}}")
         page.select_option("#qrItemName", "__c184_potato__")
