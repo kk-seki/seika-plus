@@ -77,14 +77,15 @@ async function c69AdminNotice(){
  const box=document.createElement("div");box.id="c69AdminNotice";main.insertBefore(box,main.firstChild);
  c69NoticeBusy=true;
  try{if(!c69NoticeCache||Date.now()-c69NoticeAt>30*60*1000){c69NoticeCache=await c69CollectNotice();c69NoticeAt=Date.now()}}catch(e){}finally{c69NoticeBusy=false}
- const n=c69NoticeCache;if(!n||!document.body.contains(box))return;
+ let sqlHtml="";try{if(typeof c191Check==="function")sqlHtml=c191Html(await c191Check())}catch(_){}
+ const n=c69NoticeCache;if(!document.body.contains(box))return;if(!n){box.innerHTML=sqlHtml;return}
  const fmt=o=>Object.entries(o).map(([m,ks])=>`${C69_MODNAME[m]}（${ks.sort().slice(0,3).map(c69Mon).join("・")}${ks.length>3?` ほか${ks.length-3}か月`:""}）`).join("、");
  let html="";
  if(n.size){const pct=Math.round(n.size.bytes/n.size.limit_bytes*100);if(pct>=70)html+=`<div class="card" style="border:2px solid #dc2626;background:#fef2f2"><b>データの容量が ${pct}% になりました（約${c69MB(n.size.bytes)}MB／${c69MB(n.size.limit_bytes)}MB）</b><div class="small">月次Excelを保管して、3か月たった月を整理してください。上限を超えると使える量が制限されます。</div></div>`}
  if(Object.keys(n.unsaved).length)html+=`<div class="card" style="border:2px solid #d97706;background:#fffbeb"><b>まだデスクネッツに保管していない月があります</b><div class="small">${c69Esc(fmt(n.unsaved))}</div></div>`;
  if(Object.keys(n.deletable).length)html+=`<div class="card" style="border:2px solid #2563eb;background:#eff6ff"><b>3か月たった月の整理ができます</b><div class="small">${c69Esc(fmt(n.deletable))}</div></div>`;
  if(html)html+=`<button class="btn" style="width:100%;margin:-4px 0 10px" ${seikaEventAttrs("click","c69OpenArchive",[])}>月次Excel・履歴管理を開く</button>`;
- box.innerHTML=html;
+ box.innerHTML=sqlHtml+html;
 }
 function c69OpenArchive(){c69NoticeCache=null;return monthlyArchivePage()}
 
