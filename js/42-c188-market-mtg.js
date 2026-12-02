@@ -18,18 +18,23 @@ function c188ParseRows(rows,today=new Date()){
  const h=rows[hi].map(c188Cell),nameCol=h.indexOf("商品名"),buyerCol=h.indexOf("担当者"),specCol=h.indexOf("規格");
  let topicCol=-1;for(let c=h.length-1;c>nameCol;c--){if(/MTG|トピック|ミーティング/.test(h[c])){topicCol=c;break}}if(topicCol<0)throw new Error("「原料共有MTG 内容」の列が見つかりません");
  const priceCol=topicCol-1,week=h[priceCol]||"",mtgDate=c188MtgDate(week,today);if(!mtgDate)throw new Error(`週の見出し（例：11/30～12/6）が読めません：${week||"空欄"}`);
- const out=[];let buyer="",cur=null;
+ /* c189：今週の価格が空欄の品目は、左の週の列（近い12週）からいちばん新しい価格を探して「（週）」をつけて出す */
+ const weekCols=[];for(let c=nameCol+1;c<priceCol;c++){if(/\d{1,2}\/\d{1,2}\s*[～~〜-]\s*\d{1,2}\/\d{1,2}/.test(h[c].normalize("NFKC")))weekCols.push(c)}weekCols.reverse();weekCols.splice(12)
+ ;const blank=v=>!v||/^[-－ー―]+$/.test(v);const prevPrice=r=>{for(const c of weekCols){const v=c188Cell(r[c]);if(!blank(v))return`${v}（${h[c]}）`}return""}
+ ;const out=[];let buyer="",cur=null;
  for(let i=hi+1;i<rows.length;i++){const r=rows[i]||[];const b=c188Cell(r[buyerCol]),rawName=r[nameCol],name=rawName instanceof Date?"":c188Cell(rawName),spec=c188Cell(r[specCol]),price=c188Cell(r[priceCol]),topic=c188Cell(r[topicCol]);
   if(b)buyer=b;if(rawName instanceof Date||/^次回/.test(topic))continue
-  ;if(name){cur={buyer,name,spec,price,topic,key:c188Key(name,spec)};out.push(cur);continue}
-  if(cur&&(price||topic)){if(price)cur.price=cur.price?`${cur.price}／${spec?spec+" ":""}${price}`:price;if(topic)cur.topic=cur.topic?`${cur.topic}\n${topic}`:topic}}
- return{week,mtgDate,rows:out.filter(x=>x.price||x.topic)}}
+  ;if(name){cur={buyer,name,spec,price:blank(price)?prevPrice(r):price,topic,key:c188Key(name,spec)};out.push(cur);continue}
+  /* c190：続きの行の規格が別の品目になるとき（大根の「切り」→カット大根）は、同じ内容で別の品目として出し、価格はその行の価格 */
+  ;if(cur&&spec&&c188Key(cur.name,spec)!==cur.key&&c188Key(cur.name,spec)!==c188Key(cur.name)){const e={buyer:cur.buyer,name:cur.name,spec,price:blank(price)?prevPrice(r):price,topic:cur.topic,key:c188Key(cur.name,spec),parent:cur};out.push(e);(cur.children||(cur.children=[])).push(e);continue}
+  ;if(cur&&(price||topic)){if(price)cur.price=cur.price?`${cur.price}／${spec?spec+" ":""}${price}`:price;if(topic){cur.topic=cur.topic?`${cur.topic}\n${topic}`:topic;for(const c of cur.children||[])c.topic=cur.topic}}}
+ return{week,mtgDate,rows:out.map(({parent,children,...x})=>x)}}
 async function c188LoadNotes(force=false){if(c188Notes&&!force)return c188Notes;try{const r=await callRpc("list_market_mtg_v1199c188",{p_weeks:8});c188Notes=Array.isArray(r)?r:[]}catch(_){c188Notes=c188Notes||[]}return c188Notes}
 function c188Latest(notes){const d=(notes||[])[0]?.mtg_date;return d?(notes||[]).filter(n=>n.mtg_date===d):[]}
 function c188Md(d){const m=String(d||"").match(/^\d{4}-(\d{2})-(\d{2})/);return m?`${Number(m[1])}/${Number(m[2])}`:String(d||"")}
 function c188Text(s){return esc(String(s||"")).replace(/\n/g,"<br>")}
 function c188ForName(notes,name){const k=c188Key(name);return(notes||[]).filter(n=>c188Key(n.src_name,n.spec)===k)}
-function c188Line(n){return`<div class="notice" style="margin-top:8px;font-size:15px;line-height:1.6"><b>原料共有MTG ${esc(c188Md(n.mtg_date))}</b>（${esc(n.week_label)}）${n.price?`　価格：<b>${esc(n.price)}</b>`:""}${n.topic?`<div style="margin-top:4px">${c188Text(n.topic)}</div>`:""}</div>`}
+function c188Line(n){return`<div class="notice" style="margin-top:8px;font-size:15px;line-height:1.6"><b>原料共有MTG ${esc(c188Md(n.mtg_date))}</b>（${esc(n.week_label)}）${n.price?`　価格：<b>${esc(n.price)}</b>`:""}${n.topic?`<div style="margin-top:4px">${c188Text(n.topic)}</div>`:'<div class="small" style="margin-top:4px">今週のMTGの内容はありません。</div>'}</div>`}
 function c188TopCard(notes){const latest=c188Latest(notes),imp=c188CanImport()?`<button class="btn green" style="margin-top:8px" ${seikaEventAttrs("click","c188ImportPage",[])}>原料共有MTGの資料を取り込む</button>`:""
  ;if(!latest.length)return`<section class="card" id="c188Top"><h2 style="margin:0 0 4px">原料共有MTG</h2><div class="small">まだ取り込まれていません。毎週の原料共有MTGの資料（デスクネッツの回覧・文書管理のExcel）を取り込むと、品目ごとの価格とMTGの内容がここと各品目に出ます。</div>${imp}</section>`
  ;const f=latest[0];return`<section class="card" id="c188Top"><div class="itemHead"><div><h2 style="margin:0 0 4px">原料共有MTG ${esc(c188Md(f.mtg_date))}（${esc(f.week_label)}）</h2><div class="small">${esc(f.file_name||"")}　取り込み：${esc(f.imported_by_name||"")} ${f.imported_at?dt(f.imported_at):""}</div></div><span class="badge normal">${latest.length}品目</span></div>
@@ -39,7 +44,13 @@ function c188TopCard(notes){const latest=c188Latest(notes),imp=c188CanImport()?`
  ;marketMemoPage=async function(...a){const r=await base.apply(this,a);if(currentScreen!=="marketMemoPage")return r
   const notes=await c188LoadNotes();if(currentScreen!=="marketMemoPage")return r;const main=document.getElementById("app")||document.querySelector("main");if(!main||document.getElementById("c188Top"))return r
   ;const first=main.querySelector("section.card,div.card");const latest=c188Latest(notes);if(first)first.insertAdjacentHTML("beforebegin",c188TopCard(notes));else main.insertAdjacentHTML("beforeend",c188TopCard(notes))
-  ;for(const card of main.querySelectorAll("section.card")){if(card.id==="c188Top")continue;const h=card.querySelector("h2");if(!h)continue;const n=c188ForName(latest,h.textContent)[0];if(n)(card.querySelector(".memo")||h).insertAdjacentHTML("beforebegin",c188Line(n))}
+  /* c190：原料共有MTGを取り込んだあとは、週間価格の表に入っている品目だけを表の順に出す（メモのカードがある品目はそのカードに内容を足す） */
+  ;const cards=[...main.querySelectorAll("section.card")].filter(c=>c.id!=="c188Top"&&c.querySelector("h2"));const used=new Set();const anchor=document.getElementById("c188Top")
+  ;let prev=anchor;for(const n of latest){const k=c188Key(n.src_name,n.spec);let card=cards.find(c=>!used.has(c)&&c188Key(c.querySelector("h2").textContent)===k)
+   ;if(card){used.add(card);const h=card.querySelector("h2");(card.querySelector(".memo")||h).insertAdjacentHTML("beforebegin",c188Line(n))}
+   else{const t=document.createElement("div");t.innerHTML=`<section class="card c189Card"><div class="itemHead"><div><h2 style="margin:0 0 4px">${esc(n.src_name)}${n.spec?`<span class="small">（${esc(n.spec)}）</span>`:""}</h2><div class="small">仕入れ担当者：${esc(n.buyer||"-")}</div></div><span class="badge unset">MTGのみ</span></div>${c188Line(n)}</section>`;card=t.firstElementChild}
+   ;prev.insertAdjacentElement("afterend",card);prev=card}
+  ;if(latest.length)for(const c of cards)if(!used.has(c))c.remove()
   return r};window.marketMemoPage=marketMemoPage})();
 /* メモの全文：その品目の原料共有MTG（直近8回）を下に出す */
 (function(){if(typeof marketMemoFullPage!=="function")return;const base=marketMemoFullPage
