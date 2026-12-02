@@ -1,6 +1,7 @@
 /* 関数の「最後に効いている定義」を調べる道具（v1.199-c135）
    使い方：node tools/function_map.js            → DOCS/関数の最終定義一覧.md を作り直す
           node tools/function_map.js --dead     → 完全に置き換わって使われていない古い定義を一覧（JSON）
+          node tools/function_map.js --counts   → 2回以上定義・上書きされている関数と回数（JSON。tools/override_baseline.json と比べる）
    index.html の読み込み順で js/ を読み、トップレベルの function 宣言と「名前 = function…」の上書きを並べる。
    上書きした関数が元の関数を受け取って呼ぶ（const base=名前 など、読み込み時に元を読む）ものは「上乗せ」、
    元を読まないものは「置き換え」とする。 */
@@ -63,6 +64,7 @@ for(const [name,list] of Object.entries(defs)){
   break}
  rows.push({name,list});
 }
+if(process.argv.includes('--counts')){const o={};for(const {name,list} of rows)o[name]=list.length;process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(o).sort((a,b)=>a[0].localeCompare(b[0]))),null,1));process.exit(0)}
 if(process.argv.includes('--dead')){process.stdout.write(JSON.stringify(dead.sort((a,b)=>a.f.localeCompare(b.f)||b.start-a.start),null,1));process.exit(0)}
 const deadSet=new Set(dead.map(d=>d.f+':'+d.start));
 let md=`# 関数の最終定義一覧（自動生成）\n\n作り直し：\`node tools/function_map.js\`（index.html の読み込み順で js/ を読む）\n\n同じ名前の関数が何度も定義・上書きされているものだけを載せます。**いちばん下の行が、実際に動いている定義**です。\n「上乗せ」は元の関数を受け取って呼ぶもの、「置き換え」は元を呼ばないもの、「条件つき」は if などの中で上書きするものです。\n\n| 関数 | 回数 | 定義の場所（読み込み順） |\n|---|---|---|\n`;
