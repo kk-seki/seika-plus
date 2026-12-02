@@ -7,7 +7,6 @@
  "authEnsure": 2,
  "boot": 3,
  "buyerNamesForItem": 2,
- "callRpc": 14,
  "cancelInventoryCount": 2,
  "canInventoryCountInput": 2,
  "canInventoryCountView": 2,

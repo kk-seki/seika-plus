@@ -64,8 +64,8 @@ async function c52GradedFull(qrKey){
  const list=(typeof v1310GradeRows!=="undefined"?v1310GradeRows:[]).filter(r=>String(r.qr_key)===String(qrKey));
  return list.length?list:null;
 }
-const c52RpcBase=callRpc;
-callRpc=async function(name,args){
+const c52RpcBase=seikaRpcCurrent();
+seikaRpcLayer("c52-規格別のまとめ出庫",async function(name,args){
  if(name==="apply_qr_lot_operation"&&args?.p_operation_meta?.batchId&&args?.p_movement_type==="出庫"&&!(typeof v1310PendingOp!=="undefined"&&v1310PendingOp)){
   let list=null;try{list=await c52GradedFull(args.p_qr_key)}catch(e){list=null}
   if(list){
@@ -80,8 +80,8 @@ callRpc=async function(name,args){
   }
  }
  return c52RpcBase(name,args);
-};
-window.callRpc=callRpc;
+});
+
 const c52ReviewBase=v135BatchReviewPage;
 v135BatchReviewPage=async function(batchId,msg=""){
  const r=await c52ReviewBase.apply(this,arguments);

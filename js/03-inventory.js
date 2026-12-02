@@ -1193,12 +1193,12 @@ async function v192OutboundHistoryFallback(args){
   });
   return {ok:true,rows,destinations,total_count:target.length,summary_rows:null,fallback:true};
 }
-const v192CallRpcCore=callRpc;
-callRpc=async function(name,args){
+const v192CallRpcCore=seikaRpcCurrent();
+seikaRpcLayer("v192-出庫履歴の予備",async function(name,args){
   if(name!=='list_qr_outbound_history_v1144')return v192CallRpcCore(name,args);
   try{return await v192CallRpcCore(name,args)}
   catch(error){return await v192OutboundHistoryFallback(args)}
-};
+});
 window.v188Start=v188Start;window.v188StartBoth=v188StartBoth;window.v188Repair=v188Repair;window.v188Print=v188Print;window.v188CountPage=v188CountPage;window.v188Save=v188Save;window.v188ImportLive=v188ImportLive;window.v188Confirm=v188Confirm;window.v188DownloadExcel=v188DownloadExcel;window.v188HistoryPage=v188HistoryPage;window.v188Home=v188Home;
 window.inventoryCountHome=v188Home;inventoryCountHome=v188Home;startInventoryCount=v188Start;downloadInventoryCountExcel=v188DownloadExcel;inventoryCountGuidePage=v188Guide;
 /* ===== v1.192 月末棚卸しExcel：QR数量の欠落修正・入荷日の列追加・出庫先/出庫区分の廃止 ===== */
@@ -2162,11 +2162,11 @@ async function v199RetryOnAuth(run){
 }
 window.v199RetryOnAuth=v199RetryOnAuth;
 
-const v199CallRpcBase=callRpc;
-callRpc=async function(name,args){
+const v199CallRpcBase=seikaRpcCurrent();
+seikaRpcLayer("v199-認証の再試行",async function(name,args){
   return await v199RetryOnAuth(()=>v199CallRpcBase(name,args));
-};
-window.callRpc=callRpc;
+});
+
 
 const v199SelectBase=qrSelect;
 qrSelect=async function(...a){ return await v199RetryOnAuth(()=>v199SelectBase.apply(this,a)); };
@@ -2961,14 +2961,14 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
 
  /* 書き込みが起きたらキャッシュを捨てる */
  if(typeof callRpc==="function"){
-   const base=callRpc;
-   callRpc=async function(name,args){
+   const base=seikaRpcCurrent();
+   seikaRpcLayer("v1209-書き込み後にキャッシュを捨てる",async function(name,args){
      const r=await base(name,args);
      if(/^(create|update|delete|save|apply|adjust|move|register|confirm|v\d+)/.test(String(name||"")))
        v1209Cache.clear();
      return r;
-   };
-   window.callRpc=callRpc;
+   });
+   
  }
 })();
 
@@ -3048,14 +3048,14 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
 /* 書き込みRPCのあとは記憶も破棄する */
 (function(){
  if(typeof callRpc!=="function")return;
- const base=callRpc;
- callRpc=async function(name,args){
+ const base=seikaRpcCurrent();
+ seikaRpcLayer("v1210-書き込み後に記憶を捨てる",async function(name,args){
    const r=await base(name,args);
    if(/^(create|update|delete|save|apply|adjust|move|register|confirm)/.test(String(name||"")))
      { if(typeof window.v1210ClearSnapshotMemo==="function")window.v1210ClearSnapshotMemo(); }
    return r;
- };
- window.callRpc=callRpc;
+ });
+ 
 })();
 
 /* ===== v1.199-c11 在庫表の集計をサーバー側RPCへ =====
@@ -3655,9 +3655,9 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   const k=table+"|"+baseQuery+"|"+pageSize,hit=v1215Sel.get(k);if(hit&&Date.now()-hit.at<V1215_TTL)return hit.p;
   const p=v1215SelBase(table,baseQuery,pageSize).catch(e=>{v1215Sel.delete(k);throw e});v1215Sel.set(k,{at:Date.now(),p});return p};
  window.v163SelectAll=v163SelectAll;
- const v1215RpcBase=callRpc;
- callRpc=async function(name,args){const r=await v1215RpcBase(name,args);if(!/^(list|get|qr_lot_daily_state|calculate|resolve)/.test(String(name||"")))v1215Sel.clear();return r};
- window.callRpc=callRpc;
+ const v1215RpcBase=seikaRpcCurrent();
+ seikaRpcLayer("v1215-書き込み後に選択を捨てる",async function(name,args){const r=await v1215RpcBase(name,args);if(!/^(list|get|qr_lot_daily_state|calculate|resolve)/.test(String(name||"")))v1215Sel.clear();return r});
+ 
  const v1215WeeklyBase=weeklyData;
  weeklyData=async function(...a){const t0=performance.now();try{v163SelectAll("qr_lots","select=*&order=qr_key.asc").catch(()=>{})}catch(e){}
   const r=await v1215WeeklyBase.apply(this,a);
@@ -5719,8 +5719,8 @@ function v1310GradeLineForOp(args){
   }
   return null;
 }
-const v1310RpcBase=callRpc;
-callRpc=async function(name,args){
+const v1310RpcBase=seikaRpcCurrent();
+seikaRpcLayer("v1310-規格別ロット",async function(name,args){
   if(name==="create_qr_lot_v185"&&v1310PendingCreate){
     const pend=v1310PendingCreate;v1310PendingCreate=null;
     const ans=await v1310RpcBase("create_qr_lot_graded_v1300",{p_lot:args.p_lot,p_operation_id:args.p_operation_id,p_grades:pend.grades,p_device_meta:args.p_device_meta||{},p_operation_meta:args.p_operation_meta||{}});
@@ -5743,8 +5743,8 @@ callRpc=async function(name,args){
   if(/^(cancel_qr_lot_operation|cancel_qr_inventory_session)$/.test(String(name)))v1310GradesAt=0;
   if((name==="create_trimming_job"||name==="replace_trimming_job_v1203")&&ans?.ok)await v1310SaveTrimGrades(ans,args).catch(e=>console.warn("[規格別ロット] 日報の規格を保存できません",e));
   return ans;
-};
-window.callRpc=callRpc;
+});
+
 
 /* ロットの表示に規格を出す */
 const v1310LotCardBase=qrLotCard;
@@ -6149,8 +6149,8 @@ window.qrSelect=qrSelect;
   if(!marks.length||!v1240Cache)return;const tc=tableCache(v1240Cache,table);tc.sent=tc.sent||{};
   for(const [id,h] of marks)tc.sent[id]=h;window.v1240Stats.sent+=marks.length;persist();
  }
- const v1240RpcBase=callRpc;
- callRpc=async function(name,args,...rest){
+ const v1240RpcBase=seikaRpcCurrent();
+ seikaRpcLayer("v1240-履歴は変わった分だけ",async function(name,args,...rest){
   if((name==="save_history_records_v188"||name==="save_clerk_waste_history_v188")&&args&&typeof args==="object"){
    await load();
    const a={...args},marks=[];
@@ -6166,8 +6166,8 @@ window.qrSelect=qrSelect;
    return ans;
   }
   return v1240RpcBase.call(this,name,args,...rest);
- };
- window.callRpc=callRpc;
+ });
+ 
  const v1240UpsertBase=upsertHistoryTable;
  upsertHistoryTable=async function(table,rows,mapper){
   await load();

@@ -556,8 +556,8 @@ function hqToast(lot){
  document.body.insertAdjacentHTML("beforeend",`<div id="hqToast" style="position:fixed;left:12px;right:12px;bottom:16px;z-index:9999;background:#0f766e;color:#fff;border-radius:16px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center"><div style="flex:1"><b>本社へ出庫しました</b><div style="font-size:14px">${esc(lot.item_name)} ${esc(hqPlanText(lot))}</div></div><button class="btn" style="background:#fff;color:#0f766e;min-height:44px" ${seikaEventAttrs("click","hqSheetFromToast",[lot.qr_key])}>本社移動用の貼り紙を印刷</button><button class="btn btn2" style="min-height:44px" ${seikaEventAttrs("click","hqCloseToast",[])}>閉じる</button></div>`);
 }
 function hqCloseToast(){document.getElementById("hqToast")?.remove()}
-const hqCallRpcBase=callRpc;
-callRpc=async function(name,args){
+const hqCallRpcBase=seikaRpcCurrent();
+seikaRpcLayer("hq-本社への出庫の知らせ",async function(name,args){
  const r=await hqCallRpcBase(name,args);
  try{
   if(/qr_lot.*operation/.test(name)&&String(args?.p_destination||"").trim()==="本社"&&args?.p_qr_key&&r&&r.ok!==false){
@@ -565,8 +565,8 @@ callRpc=async function(name,args){
   }
  }catch(e){}
  return r;
-};
-window.callRpc=callRpc;
+});
+
 async function hqIshiokaPendingPage(){
  setScreen("hqIshiokaPendingPage",[]);
  pageShell("本社へ移動中","本社でまだ確定していない原料（本社移動用の貼り紙の印刷もここから）",`${typeof canAdmin==="function"&&canAdmin()?`<button class="btn btn2" style="width:100%;margin-bottom:12px" ${seikaEventAttrs("click","c50ShipRunsPage",[])}>本社への便の設定（便の名前・到着時間）</button>`:""}<div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
@@ -2861,8 +2861,8 @@ qrSaveLotMovement=async function(kind,q){
 };
 window.qrSaveLotMovement=qrSaveLotMovement;
 function c50Dest(args){return String(args?.p_destination??args?.p_args?.destination??"").trim()}
-const c50RpcBase=callRpc;
-callRpc=async function(name,args){
+const c50RpcBase=seikaRpcCurrent();
+seikaRpcLayer("c50-本社便の情報",async function(name,args){
  let hq=false;
  if(/qr_lot.*operation/.test(String(name))&&c50ShipDest(c50Dest(args))){
   hq=c50Dest(args)==="本社";
@@ -2879,8 +2879,8 @@ callRpc=async function(name,args){
   setTimeout(()=>c50OpenSheetAfterOut(key),700);
  }
  return r;
-};
-window.callRpc=callRpc;
+});
+
 async function c50OpenSheetAfterOut(qrKey){
  try{
   const lot=(await qrSelect("qr_lots",`select=id&qr_key=eq.${encodeURIComponent(qrKey)}&limit=1`))[0];if(!lot)return;

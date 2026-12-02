@@ -69,8 +69,8 @@ v1115SaveTrimming=async function(...args){
 };
 window.v1115SaveTrimming=v1115SaveTrimming;
 
-const c64RpcBase=callRpc;
-callRpc=async function(name,args){
+const c64RpcBase=seikaRpcCurrent();
+seikaRpcLayer("c64-日報の廃棄",async function(name,args){
  const ans=await c64RpcBase.apply(this,arguments);
  if((name==='create_trimming_job'||name==='replace_trimming_job_v1203')&&c64PendingWaste!==null&&ans&&ans.ok){
   const jobId=ans.job&&ans.job.id,kg=c64PendingWaste;
@@ -80,8 +80,8 @@ callRpc=async function(name,args){
   if(err)alert(`日報は登録しましたが、廃棄（${fmtRounded(kg)}kg）を記録できませんでした。\n製造日報でこの日報の「この日報を修正」を押し、そのまま保存し直してください。\n\n${err}`);
  }
  return ans;
-};
-window.callRpc=callRpc;
+});
+
 
 const c64EditBase=window.v1203EditJob;
 if(typeof c64EditBase==='function'){

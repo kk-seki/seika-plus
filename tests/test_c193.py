@@ -1,0 +1,81 @@
+"""c193：callRpc を1回だけ定義し、前の14回の上書きは登録した層として同じ順で重なる。"""
+import functools, threading, unittest
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+MOCK = (ROOT / 'tests' / 'mock_hq.js').read_text(encoding='utf-8')
+class C193Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        h = type("Q", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None})
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(h, directory=str(ROOT)))
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.srv.server_port}/index.html"
+        cls.pw = sync_playwright().start(); cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close(); cls.pw.stop(); cls.srv.shutdown()
+
+    def open_app(self, role="admin"):
+        ctx = self.browser.new_context(service_workers="block", timezone_id="Asia/Tokyo")
+        local = urlparse(self.url).netloc
+        ctx.route("**/*", lambda r: r.continue_() if urlparse(r.request.url).netloc == local else r.abort())
+        page = ctx.new_page(); errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(self.url, wait_until="load")
+        page.wait_for_function("()=>typeof qrCreatePage==='function'")
+        page.wait_for_timeout(500)
+        page.evaluate(MOCK, role)
+        self.addCleanup(ctx.close)
+        self.addCleanup(lambda: self.assertEqual(errs, []))
+        return page
+
+    EXPECT = ["v186-認証とclerk", "v192-出庫履歴の予備", "v199-認証の再試行", "v1209-書き込み後にキャッシュを捨てる", "v1210-書き込み後に記憶を捨てる",
+              "v1215-書き込み後に選択を捨てる", "hq-本社への出庫の知らせ", "c52-規格別のまとめ出庫", "c64-日報の廃棄", "c86-大型容器の総重量",
+              "c50-本社便の情報", "v1310-規格別ロット", "v1240-履歴は変わった分だけ"]
+
+    def test_layers_in_load_order(self):
+        page = self.open_app("admin")
+        ids = page.evaluate("()=>seikaRpcLayerIds()")
+        self.assertEqual(sorted(ids), sorted(self.EXPECT))
+        self.assertEqual(len(ids), 13)
+        # 読み込み順（index.html の順）と同じ：前の版の上書きの順番
+        self.assertEqual(ids[0], "v186-認証とclerk")
+        self.assertLess(ids.index("v192-出庫履歴の予備"), ids.index("v1240-履歴は変わった分だけ"))
+        self.assertLess(ids.index("hq-本社への出庫の知らせ"), ids.index("c50-本社便の情報"))
+        self.assertLess(ids.index("c52-規格別のまとめ出庫"), ids.index("c86-大型容器の総重量"))
+
+    def test_chain_behaves_like_before(self):
+        # 架空のデータ（mock_hq.js）は callRpc を丸ごと差し替えるので、層の重なり（seikaRpcRun）を直接呼んで確かめる
+        page = self.open_app("admin")
+        got = page.evaluate("""async()=>{const calls=[];const base=seikaRpcFetch;const at=authToken;authToken=()=>'t';
+          seikaRpcFetch=async(n,a)=>{calls.push(n);if(n==='list_qr_outbound_history_v1144')throw new Error('x');if(n==='update_app_state_if_version_v187')return{ok:true,v:187};return{ok:true,n}};
+          const chain=(...a)=>seikaRpcRun(SEIKA_RPC_LAYERS.length-1,null,a);const out={};
+          out.plain=await chain('list_market_mtg_v1199c188',{p_weeks:1});
+          out.v187=await chain('update_app_state_if_version',{p_id:'s'});
+          let fb=null;try{fb=await chain('list_qr_outbound_history_v1144',{p_limit:1})}catch(e){fb='ERR:'+e.message}
+          out.fallbackType=typeof fb;
+          const below=seikaRpcCurrent();out.direct=await below('list_market_mtg_v1199c188',{});
+          seikaRpcFetch=base;authToken=at;return {out,calls}}""")
+        o = got["out"]
+        self.assertEqual(o["plain"], {"ok": True, "n": "list_market_mtg_v1199c188"})
+        self.assertEqual(o["v187"], {"ok": True, "v": 187})  # v186 の層で _v187 に読み替える
+        self.assertNotEqual(o["fallbackType"], "string")       # v192 の層で失敗しても予備の処理に回る
+        self.assertIn("update_app_state_if_version_v187", got["calls"])
+        self.assertEqual(o["direct"]["ok"], True)
+
+    def test_callrpc_defined_once(self):
+        import re
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            s = p.read_text(encoding='utf-8')
+            n += len(re.findall(r'(?<![\w.])callRpc\s*=\s*(async\s+)?function', s))
+        self.assertEqual(n, 0, "callRpc を上書きせず、seikaRpcLayer で層として登録してください")
+
+
+if __name__ == '__main__':
+    unittest.main()
