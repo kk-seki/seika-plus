@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL86 = (ROOT / 'db/086_SQLの実行記録.sql').read_text(encoding='utf-8')
+SQL87 = (ROOT / 'db/087_SQLの通知は平田だけ.sql').read_text(encoding='utf-8')
 SCRATCH = Path('/tmp/jai-scratch/c191')
 TIMEOUT = 60
 
@@ -32,6 +33,8 @@ create schema if not exists auth;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 create table public.profiles(id uuid primary key, role text, display_name text, active boolean default true);
 insert into public.profiles values ('00000000-0000-0000-0000-0000000000b1','buyer','吉田',true),('00000000-0000-0000-0000-0000000000b2','worker','青果',true),('00000000-0000-0000-0000-0000000000b3','hq_worker','本社',true);
+create table public.usage_viewers(id uuid primary key);
+create function public.can_view_usage_v1199c168() returns boolean language sql stable as $$ select exists(select 1 from public.usage_viewers where id=auth.uid()) $$;
 create function public.seika_require_role_v1240(r text[]) returns void language plpgsql as $$ begin
   if not exists(select 1 from public.profiles where id=auth.uid() and active and role=any(r)) then raise exception 'この権限では使えません'; end if; end $$;
 """
@@ -109,6 +112,14 @@ class C191SqlTests(unittest.TestCase):
         with self.assertRaises(Exception):
             self.psql("select public.seika_mark_sql_applied('87','x')")
         self.assertIn('OK', self.psql(SQL86, True))
+        # 087：平田（利用状況を見られる人）だけに一覧を返す
+        self.psql(SQL87); self.psql(SQL87)
+        self.psql("update public.profiles set role='admin' where display_name='青果'")
+        self.assertEqual(json.loads(self.q("select public.seika_sql_applied_list()", W)), {'ok': False, 'hidden': True})
+        self.psql("insert into public.usage_viewers values ('%s')" % B)
+        got = json.loads(self.q("select public.seika_sql_applied_list()", B))
+        self.assertEqual(got[-1]['no'], '087')
+        self.assertIn('OK', self.psql(SQL87, True))
 
 if __name__ == '__main__':
     unittest.main()
