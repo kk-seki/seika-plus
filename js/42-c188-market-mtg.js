@@ -25,8 +25,10 @@ function c188ParseRows(rows,today=new Date()){
  for(let i=hi+1;i<rows.length;i++){const r=rows[i]||[];const b=c188Cell(r[buyerCol]),rawName=r[nameCol],name=rawName instanceof Date?"":c188Cell(rawName),spec=c188Cell(r[specCol]),price=c188Cell(r[priceCol]),topic=c188Cell(r[topicCol]);
   if(b)buyer=b;if(rawName instanceof Date||/^次回/.test(topic))continue
   ;if(name){cur={buyer,name,spec,price:blank(price)?prevPrice(r):price,topic,key:c188Key(name,spec)};out.push(cur);continue}
-  if(cur&&(price||topic)){if(price)cur.price=cur.price?`${cur.price}／${spec?spec+" ":""}${price}`:price;if(topic)cur.topic=cur.topic?`${cur.topic}\n${topic}`:topic}}
- return{week,mtgDate,rows:out}}
+  /* c190：続きの行の規格が別の品目になるとき（大根の「切り」→カット大根）は、同じ内容で別の品目として出し、価格はその行の価格 */
+  ;if(cur&&spec&&c188Key(cur.name,spec)!==cur.key&&c188Key(cur.name,spec)!==c188Key(cur.name)){const e={buyer:cur.buyer,name:cur.name,spec,price:blank(price)?prevPrice(r):price,topic:cur.topic,key:c188Key(cur.name,spec),parent:cur};out.push(e);(cur.children||(cur.children=[])).push(e);continue}
+  ;if(cur&&(price||topic)){if(price)cur.price=cur.price?`${cur.price}／${spec?spec+" ":""}${price}`:price;if(topic){cur.topic=cur.topic?`${cur.topic}\n${topic}`:topic;for(const c of cur.children||[])c.topic=cur.topic}}}
+ return{week,mtgDate,rows:out.map(({parent,children,...x})=>x)}}
 async function c188LoadNotes(force=false){if(c188Notes&&!force)return c188Notes;try{const r=await callRpc("list_market_mtg_v1199c188",{p_weeks:8});c188Notes=Array.isArray(r)?r:[]}catch(_){c188Notes=c188Notes||[]}return c188Notes}
 function c188Latest(notes){const d=(notes||[])[0]?.mtg_date;return d?(notes||[]).filter(n=>n.mtg_date===d):[]}
 function c188Md(d){const m=String(d||"").match(/^\d{4}-(\d{2})-(\d{2})/);return m?`${Number(m[1])}/${Number(m[2])}`:String(d||"")}
@@ -42,11 +44,13 @@ function c188TopCard(notes){const latest=c188Latest(notes),imp=c188CanImport()?`
  ;marketMemoPage=async function(...a){const r=await base.apply(this,a);if(currentScreen!=="marketMemoPage")return r
   const notes=await c188LoadNotes();if(currentScreen!=="marketMemoPage")return r;const main=document.getElementById("app")||document.querySelector("main");if(!main||document.getElementById("c188Top"))return r
   ;const first=main.querySelector("section.card,div.card");const latest=c188Latest(notes);if(first)first.insertAdjacentHTML("beforebegin",c188TopCard(notes));else main.insertAdjacentHTML("beforeend",c188TopCard(notes))
-  ;const shown=new Set();for(const card of main.querySelectorAll("section.card")){if(card.id==="c188Top")continue;const h=card.querySelector("h2");if(!h)continue;const list=c188ForName(latest,h.textContent);list.forEach(n=>shown.add(n));const n=list[0];if(n)(card.querySelector(".memo")||h).insertAdjacentHTML("beforebegin",c188Line(n))}
-  /* c189：メモのカードが無い品目（在庫が今ない品目など）も、原料共有MTGに入っている品目はすべてカードで出す */
-  ;const rest=latest.filter(n=>!shown.has(n));if(rest.length){const last=[...main.querySelectorAll("section.card")].pop()
-   ;const html=`<section class="card" id="c189Rest"><h2 style="margin:0 0 4px">そのほかの品目（原料共有MTG）</h2><div class="small">今は在庫がない品目など、メモの一覧にない品目です。</div></section>`+rest.map(n=>`<section class="card c189Card"><div class="itemHead"><div><h2 style="margin:0 0 4px">${esc(n.src_name)}</h2><div class="small">仕入れ担当者：${esc(n.buyer||"-")}${n.spec?`　規格：${esc(n.spec)}`:""}</div></div><span class="badge unset">MTGのみ</span></div>${c188Line(n)}</section>`).join("")
-   ;last?last.insertAdjacentHTML("afterend",html):main.insertAdjacentHTML("beforeend",html)}
+  /* c190：原料共有MTGを取り込んだあとは、週間価格の表に入っている品目だけを表の順に出す（メモのカードがある品目はそのカードに内容を足す） */
+  ;const cards=[...main.querySelectorAll("section.card")].filter(c=>c.id!=="c188Top"&&c.querySelector("h2"));const used=new Set();const anchor=document.getElementById("c188Top")
+  ;let prev=anchor;for(const n of latest){const k=c188Key(n.src_name,n.spec);let card=cards.find(c=>!used.has(c)&&c188Key(c.querySelector("h2").textContent)===k)
+   ;if(card){used.add(card);const h=card.querySelector("h2");(card.querySelector(".memo")||h).insertAdjacentHTML("beforebegin",c188Line(n))}
+   else{const t=document.createElement("div");t.innerHTML=`<section class="card c189Card"><div class="itemHead"><div><h2 style="margin:0 0 4px">${esc(n.src_name)}${n.spec?`<span class="small">（${esc(n.spec)}）</span>`:""}</h2><div class="small">仕入れ担当者：${esc(n.buyer||"-")}</div></div><span class="badge unset">MTGのみ</span></div>${c188Line(n)}</section>`;card=t.firstElementChild}
+   ;prev.insertAdjacentElement("afterend",card);prev=card}
+  ;if(latest.length)for(const c of cards)if(!used.has(c))c.remove()
   return r};window.marketMemoPage=marketMemoPage})();
 /* メモの全文：その品目の原料共有MTG（直近8回）を下に出す */
 (function(){if(typeof marketMemoFullPage!=="function")return;const base=marketMemoFullPage
