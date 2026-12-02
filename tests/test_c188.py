@@ -44,7 +44,8 @@ class C188Tests(unittest.TestCase):
         ws.append(["斉藤（大）", "大根", "kg", "葉付き", None, None, None, None, None, 60, None, 60, 58, "拡販あるのみ"])
         ws.append([None, None, "kg", "切り", None, None, None, None, None, 50, None, 50, 52, None])
         ws.append(["吉田", "グリーンカール", "箱", "契約", None, None, None, None, None, None, None, None, "k/300", "レタスの影響がどこまで及ぶか。"])
-        ws.append([None, "小松菜", "kg", None, None, None, None, None, None, None, None, None, None, None])
+        ws.append([None, "小松菜", "kg", None, None, None, None, None, None, None, None, 240, "-", None])
+        ws.append([None, "蓮根", "kg", None, None, None, None, None, None, None, None, None, None, None])
         ws.append(["関（宏）", __import__("datetime").datetime(2026, 11, 6), None, None, None, None, None, None, None, None, None, None, None, "#VALUE!"])
         path = os.path.join(tempfile.mkdtemp(), "週間予想原料価格26.11.30（MTG用）.xlsx"); wb.save(path)
         return path
@@ -57,9 +58,9 @@ class C188Tests(unittest.TestCase):
         page.set_input_files("#c188File", path)
         page.locator("#c188Preview table").wait_for(timeout=15000)
         text = page.inner_text("#c188Preview")
-        self.assertIn("12/2の原料共有MTG（11/30～12/6）・3品目", text)
+        self.assertIn("12/2の原料共有MTG（11/30～12/6）・5品目", text)
         self.assertIn("890", text); self.assertIn("58／切り 52", text); self.assertIn("k/300", text)
-        self.assertNotIn("古い週", text); self.assertNotIn("小松菜", text)
+        self.assertNotIn("古い週", text); self.assertIn("240（11/23～11/29）", text); self.assertIn("蓮根", text)
         sent = page.evaluate("""async()=>{const got=[];const base=callRpc;callRpc=async(n,a)=>{got.push([n,a]);if(n==='replace_market_mtg_v1199c188')return{ok:true,count:a.p_rows.length};
           if(n==='list_market_mtg_v1199c188')return got.filter(x=>x[0]==='replace_market_mtg_v1199c188').flatMap(x=>x[1].p_rows.map((r,i)=>({mtg_date:x[1].p_mtg_date,week_label:x[1].p_week,file_name:x[1].p_file,sort_no:i+1,buyer:r.buyer,src_name:r.name,spec:r.spec,price:r.price,topic:r.topic,imported_by_name:'平田'})));return base(n,a)}
           ;window.alert=()=>{};try{alert=window.alert}catch(_){};await c188Save();return got.filter(x=>x[0]==='replace_market_mtg_v1199c188').map(x=>x[1])}""")
@@ -67,13 +68,17 @@ class C188Tests(unittest.TestCase):
         a = sent[0]
         self.assertEqual(a["p_mtg_date"], "2026-12-02")
         self.assertEqual(a["p_week"], "11/30～12/6")
-        self.assertEqual([r["name"] for r in a["p_rows"]], ["小葱", "大根", "グリーンカール"])
+        self.assertEqual([r["name"] for r in a["p_rows"]], ["小葱", "大根", "グリーンカール", "小松菜", "蓮根"])
         self.assertEqual(a["p_rows"][0]["topic"], "使用量増。\n今週から復活。")
         self.assertEqual(a["p_rows"][1]["buyer"], "斉藤（大）")
         page.wait_for_function("()=>!!document.getElementById('c188Top')", timeout=15000)
         top = page.inner_text("#c188Top")
         self.assertIn("原料共有MTG 12/2（11/30～12/6）", top)
-        self.assertIn("3品目", top)
+        self.assertIn("5品目", top)
+        # メモのカードが無い品目も「そのほかの品目」にカードで出る
+        cards = page.evaluate("()=>[...document.querySelectorAll('.c189Card h2')].map(h=>h.textContent)")
+        self.assertIn("蓮根", cards)
+        self.assertIn("今週のMTGの内容はありません。", page.inner_text("#app"))
 
     def test_keys_and_dates(self):
         page = self.open_app("worker")
