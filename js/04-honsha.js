@@ -65,11 +65,26 @@ async function hqLoadLimits(){if(hqLimits)return hqLimits;try{const r=await qrSe
 function hqAgeBadge(l){const lim=hqLimits?.[l.item_name];const base=l.ishioka_received_date||l.hq_received_date||l.planned_date;if(!lim||!base||l.status==="取消"||l.status==="在庫なし")return"";const days=Math.floor((new Date(hqToday()+"T00:00:00")-new Date(String(base).slice(0,10)+"T00:00:00"))/864e5);const c=days>=lim?"danger":days>=lim-1?"warn":"normal";return `<span class="badge ${c}">入荷から${days}日／目安${lim}日</span>`}
 function hqDiffBadge(l){if(l.status!=="在庫あり"&&l.status!=="在庫なし")return"";if(Number(l.received_qty)===Number(l.planned_qty))return"";return `<span class="badge warn">差異あり（予定 ${hqQty(l.planned_qty)}→実際 ${hqQty(l.received_qty)}${esc(l.unit)}）</span>`}
 function hqPlanText(l){if(l.unit==="kg"&&Number(l.planned_count)>0&&Number(l.unit_weight_kg)>0)return `${hqQty(l.planned_count)}基（1基 ${hqQty(l.unit_weight_kg)}kg）＝${hqQty(l.planned_qty)}kg`;if(l.unit==="kg"&&l.via_ishioka&&Number(l.planned_count)>0&&!(Number(l.planned_qty)>0))return `${hqQty(l.planned_count)}基（実測前）`;return `${hqQty(l.planned_qty)}${l.unit}`}
+/* c195：大型容器（kgで数えるロット）の基数。入荷した基数と、1基の重さが分かるときは残りのおよその基数 */
+function hqCountText(l){if(String(l?.unit||"")!=="kg")return"";const n=Number(l.measured_count)>0?Number(l.measured_count):Number(l.planned_count)>0?Number(l.planned_count):0;if(!n)return""
+ ;const per=Number(l.unit_weight_kg)>0?Number(l.unit_weight_kg):(Number(l.received_qty)>0?Number(l.received_qty)/n:0),cur=Number(l.current_qty)
+ ;const left=l.status==="在庫あり"&&per>0&&Number.isFinite(cur)?Math.max(0,Math.round(cur/per*10)/10):null;return `入荷 ${hqQty(n)}基${left!==null?`・残り約${hqQty(left)}基`:""}`}
+/* c195：ロットを品目ごとにまとめて、品目の順（あいうえお順）・品目の中は入荷の古い順に1行ずつ出す。行を押すとロットの画面（出庫・調整）を開く */
+function hqLotGroupsHtml(rows,opts={}){const groups=new Map();for(const l of rows){const k=String(l.item_name||"（品名なし）");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l)}
+ const names=[...groups.keys()].sort((a,b)=>a.localeCompare(b,"ja"));if(!names.length)return'<div class="notice">該当するロットはありません。</div>'
+ ;const d=l=>String(l.hq_received_date||l.planned_date||"");const open=opts.open||(l=>`${seikaEventAttrs("click","hqLotPage",[l.qr_key])}`)
+ ;return `<div class="small" style="margin:4px 0 8px">${names.length}品目・${rows.length}ロット。行を押すとロットを開いて出庫できます。</div>`+names.map(n=>{const list=groups.get(n).sort((a,b)=>d(a).localeCompare(d(b))||String(a.created_at||"").localeCompare(String(b.created_at||"")))
+  ;const sum={};list.filter(l=>l.status==="在庫あり").forEach(l=>{const u=l.unit==="kg"?"kg":"ケース";sum[u]=(sum[u]||0)+Number(l.current_qty||0)})
+  ;const tot=Object.entries(sum).map(([u,v])=>`${hqQty(v)}${u}`).join("・")
+  ;return `<div class="card hqGroup" style="padding:10px 12px"><div class="itemHead" style="align-items:center"><b style="font-size:20px">${esc(n)}</b><span class="small">${list.length}ロット${tot?`・合計 <b>${esc(tot)}</b>`:""}</span></div>`+list.map(l=>{const cnt=hqCountText(l)
+   ;return `<button class="hqLotRow" style="display:block;width:100%;text-align:left;margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-size:16px;line-height:1.5" ${open(l)}><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${hqDateLabel(d(l))}入荷</b><b>${l.status==="入荷待ち"?`予定 ${esc(hqPlanText(l))}`:esc(hqLotQtyText(l))}</b></div>${cnt?`<div><b>${esc(cnt)}</b></div>`:""}<div class="small">${esc([l.origin,l.supplier,hqPackOf(l)?`量目 ${hqPackOf(l)}`:"",hqSpecOf(l)].filter(Boolean).join("　"))}　${esc(l.lot_no||"")}</div><div style="margin-top:4px">${hqAgeBadge(l)} ${hqStatusBadge(l)} ${hqGradeBadge(l.grade)}</div></button>`}).join("")+`</div>`}).join("")}
+/* c195：入荷日で絞り込む（本社入荷日。入荷待ちは予定日） */
+function hqFilterByDate(rows,date){const d=String(date||"").slice(0,10);return d?rows.filter(l=>String(l.hq_received_date||l.planned_date||"").slice(0,10)===d):rows}
 function hqLotCard(l,open=true){
  const qty=l.status==="入荷待ち"?`予定 ${esc(hqPlanText(l))}`:`在庫 ${esc(hqLotQtyText(l))}`;
  const moving=l.status==="入荷待ち"&&(l.source_kind==="石岡から"||l.via_ishioka)?'<span class="badge warn">移動中</span> ':"";
  return `<div class="card hqLotCard"><div class="itemHead"><div><b style="font-size:20px">${esc(l.item_name)}</b><div class="small">${esc(l.lot_no)} / ${esc(l.source_kind)}${l.via_ishioka?"（石岡経由）":""}</div></div><div>${moving}${hqStatusBadge(l)} ${hqGradeBadge(l.grade)}</div></div><div style="margin-top:6px">${hqAgeBadge(l)} ${hqDiffBadge(l)}</div>
- <div class="hqLotMeta"><div><span>数量</span><b>${qty}</b></div><div><span>量目</span><b>${esc(hqPackOf(l)||"-")}</b></div><div><span>仕入先</span><b>${esc(l.supplier||"-")}</b></div><div><span>産地</span><b>${esc(l.origin||"-")}</b></div>${hqSpecOf(l)?`<div><span>規格</span><b>${esc(hqSpecOf(l))}</b></div>`:""}<div><span>本社入荷日</span><b>${hqDateLabel(l.hq_received_date||l.planned_date)}</b></div>${l.ishioka_received_date?`<div><span>石岡入荷日</span><b>${hqDateLabel(l.ishioka_received_date)}</b></div>`:""}</div>
+ <div class="hqLotMeta"><div><span>数量</span><b>${qty}</b></div>${hqCountText(l)?`<div><span>基数</span><b>${esc(hqCountText(l))}</b></div>`:""}<div><span>量目</span><b>${esc(hqPackOf(l)||"-")}</b></div><div><span>仕入先</span><b>${esc(l.supplier||"-")}</b></div><div><span>産地</span><b>${esc(l.origin||"-")}</b></div>${hqSpecOf(l)?`<div><span>規格</span><b>${esc(hqSpecOf(l))}</b></div>`:""}<div><span>本社入荷日</span><b>${hqDateLabel(l.hq_received_date||l.planned_date)}</b></div>${l.ishioka_received_date?`<div><span>石岡入荷日</span><b>${hqDateLabel(l.ishioka_received_date)}</b></div>`:""}</div>
  ${hqShipLine(l)}${open?`<button class="btn green" style="width:100%;margin-top:10px" ${seikaEventAttrs("click","hqLotPage",[l.qr_key])}>開く</button>`:""}</div>`}
 function hqTimingLabel(t){return t==="当日分"?"当日発注分":t==="翌日分先送り"?"翌日発注分":(t||"")}
 function hqShipLine(l){
@@ -146,15 +161,15 @@ async function hqPendingPage(msg=""){
  }catch(e){document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 let hqStockRequest=0,hqStockReturn=null;
-function hqStockOpenLot(key,filter,stock,item){hqStockReturn=[filter,stock,item];return hqLotPage(key)}
+function hqStockOpenLot(key,filter,stock,item,date=""){hqStockReturn=[filter,stock,item,date];return hqLotPage(key)}
 function hqStockClearReturn(){hqStockReturn=null}
-async function hqStockPage(filter="",stock="在庫あり",item=""){
- filter=String(filter||"");item=String(item||"");
- stock=["在庫あり","在庫なし","すべて"].includes(stock)?stock:"在庫あり";setScreen("hqStockPage",[filter,stock,item]);
+async function hqStockPage(filter="",stock="在庫あり",item="",date=""){
+ filter=String(filter||"");item=String(item||"");date=String(date||"");
+ stock=["在庫あり","在庫なし","すべて"].includes(stock)?stock:"在庫あり";setScreen("hqStockPage",[filter,stock,item,date]);
  const request=++hqStockRequest;
- const tabs=["在庫あり","在庫なし","すべて"].map(x=>`<button class="filterBtn ${x===stock?"on":""}" ${seikaEventAttrs("click","hqStockPage",[filter,x,item])}>${x}</button>`).join("");
+ const tabs=["在庫あり","在庫なし","すべて"].map(x=>`<button class="filterBtn ${x===stock?"on":""}" ${seikaEventAttrs("click","hqStockPage",[filter,x,item,date])}>${x}</button>`).join("");
 
- pageShell("品目別在庫・ロット","品目を選んで合計とロットを確認",`<div class="card"><div class="filterBtns">${tabs}</div>${stock!=="在庫あり"?'<div class="small" style="margin-top:6px">在庫なしは、最近30日に動きがあったロットだけ出ます。出庫の取消はロットの履歴から行えます。</div>':""}<label class="label" for="hqStockItem">品目を選ぶ</label><select id="hqStockItem" class="input" ${seikaEventAttrs("change","hqStockPage",[filter,stock,{__seikaValue:true}])}><option value="">読み込んでいます…</option></select><label class="label" for="hqStockFilter">文字検索（補助）</label><input id="hqStockFilter" class="input" placeholder="品名・ロット番号・仕入先・産地" value="${esc(filter)}" ${seikaEventAttrs("change","hqStockPage",[{__seikaValue:true},stock,item])}></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
+ pageShell("品目別在庫・ロット","品目ごとに入荷の古い順に並んでいます",`<div class="card"><div class="filterBtns">${tabs}</div>${stock!=="在庫あり"?'<div class="small" style="margin-top:6px">在庫なしは、最近30日に動きがあったロットだけ出ます。出庫の取消はロットの履歴から行えます。</div>':""}<label class="label" for="hqStockItem">品目で絞り込み</label><select id="hqStockItem" class="input" ${seikaEventAttrs("change","hqStockPage",[filter,stock,{__seikaValue:true},date])}><option value="">読み込んでいます…</option></select><label class="label" for="hqStockFilter">文字検索（補助）</label><input id="hqStockFilter" class="input" placeholder="品名・ロット番号・仕入先・産地" value="${esc(filter)}" ${seikaEventAttrs("change","hqStockPage",[{__seikaValue:true},stock,item,date])}><label class="label" for="hqStockDate">入荷日で絞り込み</label><div style="display:flex;gap:8px"><input id="hqStockDate" type="date" class="input" value="${esc(date)}" ${seikaEventAttrs("change","hqStockPage",[filter,stock,item,{__seikaValue:true}])}>${date?`<button class="btn btn2" ${seikaEventAttrs("click","hqStockPage",[filter,stock,item,""])}>日付を外す</button>`:""}</div></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
  try{
   const since=new Date(Date.now()-30*864e5).toISOString();
   const q=x=>hqLots(x==="在庫あり"?"select=*&status=eq.在庫あり&order=item_name.asc,hq_received_date.asc&limit=1000":`select=*&status=eq.在庫なし&updated_at=gte.${encodeURIComponent(since)}&order=updated_at.desc&limit=500`);
@@ -163,24 +178,28 @@ async function hqStockPage(filter="",stock="在庫あり",item=""){
   const names=[...new Set(rows.map(l=>String(l.item_name||"")).filter(Boolean))];
   if(item&&!names.includes(item))names.push(item);
   names.sort((a,b)=>a.localeCompare(b,"ja"));
-  document.getElementById("hqStockItem").innerHTML='<option value="">品目を選んでください</option>'+names.map(n=>`<option value="${esc(n)}" ${n===item?"selected":""}>${esc(n)}</option>`).join("");
+  document.getElementById("hqStockItem").innerHTML='<option value="">すべての品目</option>'+names.map(n=>`<option value="${esc(n)}" ${n===item?"selected":""}>${esc(n)}</option>`).join("");
   if(item)rows=rows.filter(l=>String(l.item_name||"")===item);
   const f=filter.trim();if(f)rows=rows.filter(l=>[l.item_name,l.lot_no,l.supplier,l.origin].some(x=>String(x||"").includes(f)));
-  if(!item&&!f){document.getElementById("hqList").innerHTML=rows.length?'<div class="notice">品目を選ぶと合計とロット一覧が出ます。文字検索でも探せます。</div>':'<div class="notice">該当するロットはありません。</div>';return}
+  rows=hqFilterByDate(rows,date);
+  /* c195：品目を選ばなくても、品目ごとに入荷の古い順で一覧を出す（狭い冷蔵庫でも見たまま探せるように） */
+  if(!item){document.getElementById("hqList").innerHTML=hqLotGroupsHtml(rows,{open:l=>seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item,date])});return}
   const sum={};rows.filter(l=>l.status==="在庫あり").forEach(l=>{const k=l.item_name+"|"+l.unit;sum[k]=(sum[k]||0)+Number(l.current_qty||0)});
   const total=Object.entries(sum).map(([k,v])=>{const[n,u]=k.split("|");return `<tr><td style="padding:8px 4px;border-bottom:1px solid #e2e8f0">${esc(n)}</td><td style="padding:8px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap"><b>${hqQty(v)}</b> ${esc(u)}</td></tr>`}).join("");
-  document.getElementById("hqList").innerHTML=rows.length?(total?`<div class="card"><b>品目ごとの合計（在庫あり）</b><table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:15px">${total}</table></div>`:"")+`<h2 class="hqStockListTitle">ロット一覧（${rows.length}件）</h2>`+rows.map(l=>hqLotCard(l,false)+`<button class="btn hqBtnStockOpen" style="width:100%;margin:-4px 0 14px" ${seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item])}>開く</button>`).join(""):`<div class="notice">該当するロットはありません。</div>`;
+  document.getElementById("hqList").innerHTML=rows.length?(total?`<div class="card"><b>品目ごとの合計（在庫あり）</b><table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:15px">${total}</table></div>`:"")+`<h2 class="hqStockListTitle">ロット一覧（${rows.length}件）</h2>`+rows.map(l=>hqLotCard(l,false)+`<button class="btn hqBtnStockOpen" style="width:100%;margin:-4px 0 14px" ${seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item,date])}>開く</button>`).join(""):`<div class="notice">該当するロットはありません。</div>`;
  }catch(e){if(request===hqStockRequest&&currentScreen==="hqStockPage")document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 window.hqStockOpenLot=hqStockOpenLot;
-async function hqOutPage(filter=""){
- setScreen("hqOutPage",[filter]);
+async function hqOutPage(filter="",date=""){
+ filter=String(filter||"");date=String(date||"");setScreen("hqOutPage",[filter,date]);
  if(!hqCanOut())return hqHome();
- pageShell("使用出庫","古いものから順に並んでいます",`<button class="btn hqBtnScan" style="width:100%" ${seikaEventAttrs("click","hqScanPage",[])}>QRを読み取って出庫</button><div class="card"><input id="hqOutFilter" class="input" placeholder="品名で絞り込み" value="${esc(filter)}" ${seikaEventAttrs("change","hqOutPage",[{__seikaValue:true}])}></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
+ pageShell("使用出庫","品目ごとに、入荷の古い順に並んでいます",`<button class="btn hqBtnScan" style="width:100%" ${seikaEventAttrs("click","hqScanPage",[])}>QRを読み取って出庫</button><div class="card"><input id="hqOutFilter" class="input" placeholder="品名・ロット番号・産地で絞り込み" value="${esc(filter)}" ${seikaEventAttrs("change","hqOutPage",[{__seikaValue:true},date])}><label class="label" for="hqOutDate" style="margin-top:8px">入荷日で絞り込み</label><div style="display:flex;gap:8px"><input id="hqOutDate" type="date" class="input" value="${esc(date)}" ${seikaEventAttrs("change","hqOutPage",[filter,{__seikaValue:true}])}>${date?`<button class="btn btn2" ${seikaEventAttrs("click","hqOutPage",[filter,""])}>日付を外す</button>`:""}</div></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
  try{
   let rows=await hqLots("select=*&status=eq.在庫あり&order=hq_received_date.asc,created_at.asc&limit=1000");await hqLoadLimits();
-  const f=filter.trim();if(f)rows=rows.filter(l=>String(l.item_name).includes(f));
-  document.getElementById("hqList").innerHTML=rows.map(l=>hqLotCard(l)).join("")||'<div class="notice">出庫できる在庫はありません。</div>';
+  if(currentScreen!=="hqOutPage")return;
+  const f=filter.trim();if(f)rows=rows.filter(l=>[l.item_name,l.lot_no,l.origin,l.supplier].some(x=>String(x||"").includes(f)));
+  rows=hqFilterByDate(rows,date);
+  document.getElementById("hqList").innerHTML=rows.length?hqLotGroupsHtml(rows):`<div class="notice">${date||f?"条件に合う在庫はありません。":"出庫できる在庫はありません。"}</div>`;
  }catch(e){document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 

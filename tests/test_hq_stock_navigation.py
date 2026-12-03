@@ -179,6 +179,38 @@ class HqStockNavigation(unittest.TestCase):
         page.evaluate("()=>hqStockPage('', '在庫あり', '')")
         page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('該当するロットはありません')")
 
+    def test_c195_grouped_list_date_filter_and_count(self):
+        page = self.app()
+        page.evaluate("""()=>{const t=__T,b=t.hq_lots_v1400[0];
+          t.hq_lots_v1400.push({...b,id:'L7',qr_key:'K7',lot_no:'H-07',item_name:'キャベツ',hq_received_date:'2026-11-20',current_qty:2},
+            {...b,id:'L8',qr_key:'K8',lot_no:'H-08',item_name:'大根',unit:'kg',pack_weight:'',current_qty:300,received_qty:600,measured_count:2,hq_received_date:'2026-11-20'})}""")
+        page.evaluate("()=>hqStockPage('', '在庫あり', '')")
+        page.wait_for_selector('.hqGroup')
+        heads = page.locator('.hqGroup .itemHead > b').all_inner_texts()
+        self.assertEqual(heads, page.evaluate("h=>[...h].sort((a,b)=>a.localeCompare(b,'ja'))", heads))  # 品目の順
+        self.assertEqual(heads[:2], ['キャベツ', 'キャベツ大'])
+        cab = page.locator('.hqGroup', has_text='キャベツ').filter(has_not_text='キャベツ大').first
+        rows = cab.locator('.hqLotRow').all_inner_texts()
+        self.assertIn('H-07', rows[0])  # 入荷の古い順
+        txt = page.locator('#hqList').inner_text()
+        self.assertIn('入荷 2基・残り約1基', txt)
+        page.fill('#hqStockDate', '2026-11-20')
+        page.locator('#hqStockDate').dispatch_event('change')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.locator('.hqLotRow', has_text='H-08').click()
+        self.screen(page, 'hqLotPage')
+        page.wait_for_selector('.hqLotCard')
+        card = page.evaluate("()=>hqLotCard(__T.hq_lots_v1400.find(l=>l.id==='L8'),false)")
+        self.assertIn('<span>基数</span><b>入荷 2基・残り約1基</b>', card)
+        page.evaluate('goBack()')
+        self.screen(page, 'hqStockPage')
+        page.wait_for_function("()=>document.querySelector('#hqStockDate').value==='2026-11-20' && document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-11-20')")
+        self.screen(page, 'hqOutPage')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-01-01')")
+        page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('条件に合う在庫はありません')")
+
     def test_stage2_and_prep_home_unchanged(self):
         page = self.app('hq_worker')
         page.evaluate("()=>{__T.hq_settings_v1500[0].value=true; __h2.H2.s2=null;}")
