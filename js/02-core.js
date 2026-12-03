@@ -1714,9 +1714,19 @@ function cloudPayload(historyExternalized=false){return{...cloudPayloadBase(hist
 async function fetchState(id){let res=await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(id)}&select=data,version,updated_at`,{
 headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}});if(!res.ok){
 res=await fetch(`${SUPABASE_URL}/rest/v1/app_state?id=eq.${encodeURIComponent(id)}&select=data`,{headers:{apikey:SUPABASE_KEY,
-Authorization:`Bearer ${SUPABASE_KEY}`}})}if(!res.ok)throw new Error(await res.text());return await res.json()}async function callRpc(name,args){
+Authorization:`Bearer ${SUPABASE_KEY}`}})}if(!res.ok)throw new Error(await res.text());return await res.json()}async function seikaRpcFetch(name,args){
 const res=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{method:"POST",headers:qrApiHeaders(),body:JSON.stringify(args)})
-;if(!res.ok)throw new Error(await res.text());return await res.json()}function isMissingRpcError(e){const s=String(e&&e.message||e||"")
+;if(!res.ok)throw new Error(await res.text());return await res.json()}
+/* c193：データベースの関数を呼ぶ処理（callRpc）は、ここで1回だけ定義する。
+   前の版で14回上書きしていた処理は、それぞれ「層」として seikaRpcLayer で登録し、登録した順に重なる（あとから登録した層が先に動く）。
+   seikaRpcCurrent() は「いまある層ぜんぶ」を呼ぶ関数で、層の中で元の処理を呼ぶのに使う（前の版の const base=callRpc と同じ）。
+   登録されている層の一覧：seikaRpcLayerIds() */
+const SEIKA_RPC_LAYERS=[]
+;function seikaRpcRun(i,self,a){if(i<0)return seikaRpcFetch.apply(self,a);return SEIKA_RPC_LAYERS[i].fn.apply(self,a)}
+function seikaRpcCurrent(){const i=SEIKA_RPC_LAYERS.length-1;return function(...a){return seikaRpcRun(i,this,a)}}
+function seikaRpcLayer(id,fn){if(typeof fn!=="function")throw new Error("seikaRpcLayer: 関数がありません "+id);SEIKA_RPC_LAYERS.push({id:String(id),fn});return fn}
+function seikaRpcLayerIds(){return SEIKA_RPC_LAYERS.map(x=>x.id)}
+async function callRpc(...a){return seikaRpcRun(SEIKA_RPC_LAYERS.length-1,this,a)}function isMissingRpcError(e){const s=String(e&&e.message||e||"")
 ;return/PGRST202|Could not find the function|function .* does not exist|404 Not Found/i.test(s)}function previousInventoryApply(itemId){
 const prev=previousRecordBeforeToday(itemId);const row=formState.find(x=>x.itemId===itemId);if(!prev||!row)return alert("反映できる前回入力がありません")
 ;row.lines=(prev.lines||[]).map(l=>l.detail?{...l,qty:l.qty||String(l.subtotal||"")}:{pack:String(l.pack??""),cases:String(l.cases??"")})
@@ -2335,12 +2345,12 @@ function v187PurgePasswords(){if(!db)return;(db.users||[]).forEach(u=>{delete u.
 ;qrApiHeaders=function(extra={}){return{apikey:SUPABASE_KEY,Authorization:"Bearer "+authToken(),"Content-Type":"application/json",...extra}}
 ;fetchState=async function(id){if(!authToken())throw new Error("AUTH_REQUIRED");const res=await fetch(SUPABASE_URL+"/rest/v1/rpc/get_app_state_v187",{
 method:"POST",headers:qrApiHeaders(),body:JSON.stringify({p_id:id})});if(!res.ok)throw new Error(await res.text());const ans=await res.json()
-;return ans?.ok?[{data:ans.data,version:ans.version,updated_at:ans.updated_at}]:[]};const v186CallRpc=callRpc;callRpc=async function(name,args){
+;return ans?.ok?[{data:ans.data,version:ans.version,updated_at:ans.updated_at}]:[]};const v186CallRpc=seikaRpcCurrent();seikaRpcLayer("v186-認証とclerk",async function(name,args){
 if(!authToken())throw new Error("AUTH_REQUIRED")
 ;if(name==="update_app_state_if_version"&&db?.role==="clerk")return v186CallRpc("save_clerk_waste_state_v188",{p_id:args.p_id,
 p_expected_version:args.p_expected_version,p_waste_records:args.p_data?.wasteRecords||[],p_operation_logs:args.p_data?.operationLogs||[],
 p_operation_id:args.p_operation_id,p_device_meta:args.p_device_meta||{},p_operation_meta:args.p_operation_meta||{}})
-;const secureName=name==="update_app_state_if_version"?"update_app_state_if_version_v187":name;return v186CallRpc(secureName,args)};login=function(){
+;const secureName=name==="update_app_state_if_version"?"update_app_state_if_version_v187":name;return v186CallRpc(secureName,args)});login=function(){
 setScreen("login");const grouped={};AUTH_LOGIN_USERS.forEach(([id,name,group])=>{(grouped[group]||(grouped[group]=[])).push({id,name})})
 ;const options=Object.keys(grouped).map(g=>`<optgroup label="${esc(g)}">${grouped[g].map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("")}</optgroup>`).join("")
 ;pageShell("LOGIN","",`<div class="opsLoginScreen"><section class="opsLoginHero"><div class="opsLogoMark"><span class="opsLogoText">SEIKA</span><span class="opsLogoPlus">＋</span></div><div class="opsLogoSub">現場オペレーション管理</div><h1>入庫から在庫、廃棄、出庫まで。<br>青果センターの毎日をひとつに。</h1></section><div class="card loginPanel opsLoginCard"><h2>安全なログイン</h2><div class="opsField"><span class="opsFieldIcon">👤</span><select id="loginUser" class="input"><option value="" selected disabled>　　　　ユーザーID</option>${options}</select></div><div class="opsField"><span class="opsFieldIcon">🔒</span><input id="loginPass" class="input" type="password" placeholder="パスワード" data-seika-keydown-action="seikaLoginOnEnter" data-seika-keydown-args="%5B%5D"></div><button id="authLoginBtn" class="btn loginButton opsLoginButton" data-seika-click-action="doLogin" data-seika-click-args="%5B%5D">ログイン</button><div class="small" style="margin-top:12px">Supabase Authで本人確認します。</div></div>${loginFeatureCardsHtml()}</div>`,{

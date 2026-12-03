@@ -44,8 +44,8 @@ qrSaveLotMovement=async function(kind,q){
 };
 window.qrSaveLotMovement=qrSaveLotMovement;
 /* すべての出庫（単発・連続・まとめ出庫）で、記録に総重量・入数を付ける */
-const rpcBase=callRpc;
-callRpc=async function(name,args){
+const rpcBase=seikaRpcCurrent();
+seikaRpcLayer("c86-大型容器の総重量",async function(name,args){
  if(name==="apply_qr_lot_operation"&&args&&args.p_movement_type==="出庫"&&(DESTS.includes(String(args.p_destination||""))||HQS.includes(String(args.p_destination||"")))){
   const hq=HQS.includes(String(args.p_destination||"")),id=String(args.p_operation_id||"");let v=id?store()[id]:null;
   if(!v&&pending)v=pending;
@@ -56,6 +56,6 @@ callRpc=async function(name,args){
   if(v&&(v.kg||v.pack)){if(id)remember(id,v);const m=args.p_operation_meta&&typeof args.p_operation_meta==="object"?args.p_operation_meta:{};args.p_operation_meta={...m,slip:v.kg?{kg:v.kg}:{pack:v.pack}}}
  }
  return rpcBase(name,args);
-};
-window.callRpc=callRpc;
+});
+
 })();

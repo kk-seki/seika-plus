@@ -33,6 +33,7 @@ const ctx={console,JSON,Promise,Number,String,Math,Date,Object,Array,
  qrOperationLotPage:async()=>'page',
  qrSaveLotMovement:async(kind,q)=>ctx.callRpc('apply_qr_lot_operation',{p_movement_type:'出庫',p_destination:els.get('qrMoveDestination').value,p_operation_id:input.opId||'op1',p_qr_key:q,p_qty:3,p_operation_meta:input.meta||{}}),
  callRpc:async(name,args)=>{calls.push(JSON.parse(JSON.stringify({name,args})));return{ok:true}},
+ seikaRpcCurrent:()=>{const f=ctx.callRpc;return (...a)=>f(...a)},seikaRpcLayer:(id,fn)=>{ctx.callRpc=fn;return fn},
  document:{getElementById:id=>els.get(id)||null,createElement:()=>{created++;return mk('ask'+created)},body:{appendChild(){created++}},addEventListener:(t,f)=>listeners.push(f)}};
 vm.createContext(ctx);ctx.window=ctx;
 vm.runInContext(src,ctx);
