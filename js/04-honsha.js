@@ -65,11 +65,26 @@ async function hqLoadLimits(){if(hqLimits)return hqLimits;try{const r=await qrSe
 function hqAgeBadge(l){const lim=hqLimits?.[l.item_name];const base=l.ishioka_received_date||l.hq_received_date||l.planned_date;if(!lim||!base||l.status==="取消"||l.status==="在庫なし")return"";const days=Math.floor((new Date(hqToday()+"T00:00:00")-new Date(String(base).slice(0,10)+"T00:00:00"))/864e5);const c=days>=lim?"danger":days>=lim-1?"warn":"normal";return `<span class="badge ${c}">入荷から${days}日／目安${lim}日</span>`}
 function hqDiffBadge(l){if(l.status!=="在庫あり"&&l.status!=="在庫なし")return"";if(Number(l.received_qty)===Number(l.planned_qty))return"";return `<span class="badge warn">差異あり（予定 ${hqQty(l.planned_qty)}→実際 ${hqQty(l.received_qty)}${esc(l.unit)}）</span>`}
 function hqPlanText(l){if(l.unit==="kg"&&Number(l.planned_count)>0&&Number(l.unit_weight_kg)>0)return `${hqQty(l.planned_count)}基（1基 ${hqQty(l.unit_weight_kg)}kg）＝${hqQty(l.planned_qty)}kg`;if(l.unit==="kg"&&l.via_ishioka&&Number(l.planned_count)>0&&!(Number(l.planned_qty)>0))return `${hqQty(l.planned_count)}基（実測前）`;return `${hqQty(l.planned_qty)}${l.unit}`}
+/* c195：大型容器（kgで数えるロット）の基数。入荷した基数と、1基の重さが分かるときは残りのおよその基数 */
+function hqCountText(l){if(String(l?.unit||"")!=="kg")return"";const n=Number(l.measured_count)>0?Number(l.measured_count):Number(l.planned_count)>0?Number(l.planned_count):0;if(!n)return""
+ ;const per=Number(l.unit_weight_kg)>0?Number(l.unit_weight_kg):(Number(l.received_qty)>0?Number(l.received_qty)/n:0),cur=Number(l.current_qty)
+ ;const left=l.status==="在庫あり"&&per>0&&Number.isFinite(cur)?Math.max(0,Math.round(cur/per*10)/10):null;return `入荷 ${hqQty(n)}基${left!==null?`・残り約${hqQty(left)}基`:""}`}
+/* c195：ロットを品目ごとにまとめて、品目の順（あいうえお順）・品目の中は入荷の古い順に1行ずつ出す。行を押すとロットの画面（出庫・調整）を開く */
+function hqLotGroupsHtml(rows,opts={}){const groups=new Map();for(const l of rows){const k=String(l.item_name||"（品名なし）");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l)}
+ const names=[...groups.keys()].sort((a,b)=>a.localeCompare(b,"ja"));if(!names.length)return'<div class="notice">該当するロットはありません。</div>'
+ ;const d=l=>String(l.hq_received_date||l.planned_date||"");const open=opts.open||(l=>`${seikaEventAttrs("click","hqLotPage",[l.qr_key])}`)
+ ;return `<div class="small" style="margin:4px 0 8px">${names.length}品目・${rows.length}ロット。行を押すとロットを開いて出庫できます。</div>`+names.map(n=>{const list=groups.get(n).sort((a,b)=>d(a).localeCompare(d(b))||String(a.created_at||"").localeCompare(String(b.created_at||"")))
+  ;const sum={};list.filter(l=>l.status==="在庫あり").forEach(l=>{const u=l.unit==="kg"?"kg":"ケース";sum[u]=(sum[u]||0)+Number(l.current_qty||0)})
+  ;const tot=Object.entries(sum).map(([u,v])=>`${hqQty(v)}${u}`).join("・")
+  ;return `<div class="card hqGroup" style="padding:10px 12px"><div class="itemHead" style="align-items:center"><b style="font-size:20px">${esc(n)}</b><span class="small">${list.length}ロット${tot?`・合計 <b>${esc(tot)}</b>`:""}</span></div>`+list.map(l=>{const cnt=hqCountText(l)
+   ;return `<button class="hqLotRow" style="display:block;width:100%;text-align:left;margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-size:16px;line-height:1.5" ${open(l)}><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${hqDateLabel(d(l))}入荷</b><b>${l.status==="入荷待ち"?`予定 ${esc(hqPlanText(l))}`:esc(hqLotQtyText(l))}</b></div>${cnt?`<div><b>${esc(cnt)}</b></div>`:""}<div class="small">${esc([l.origin,l.supplier,hqPackOf(l)?`量目 ${hqPackOf(l)}`:"",hqSpecOf(l)].filter(Boolean).join("　"))}　${esc(l.lot_no||"")}</div><div style="margin-top:4px">${hqAgeBadge(l)} ${hqStatusBadge(l)} ${hqGradeBadge(l.grade)}</div></button>`}).join("")+`</div>`}).join("")}
+/* c195：入荷日で絞り込む（本社入荷日。入荷待ちは予定日） */
+function hqFilterByDate(rows,date){const d=String(date||"").slice(0,10);return d?rows.filter(l=>String(l.hq_received_date||l.planned_date||"").slice(0,10)===d):rows}
 function hqLotCard(l,open=true){
  const qty=l.status==="入荷待ち"?`予定 ${esc(hqPlanText(l))}`:`在庫 ${esc(hqLotQtyText(l))}`;
  const moving=l.status==="入荷待ち"&&(l.source_kind==="石岡から"||l.via_ishioka)?'<span class="badge warn">移動中</span> ':"";
  return `<div class="card hqLotCard"><div class="itemHead"><div><b style="font-size:20px">${esc(l.item_name)}</b><div class="small">${esc(l.lot_no)} / ${esc(l.source_kind)}${l.via_ishioka?"（石岡経由）":""}</div></div><div>${moving}${hqStatusBadge(l)} ${hqGradeBadge(l.grade)}</div></div><div style="margin-top:6px">${hqAgeBadge(l)} ${hqDiffBadge(l)}</div>
- <div class="hqLotMeta"><div><span>数量</span><b>${qty}</b></div><div><span>量目</span><b>${esc(hqPackOf(l)||"-")}</b></div><div><span>仕入先</span><b>${esc(l.supplier||"-")}</b></div><div><span>産地</span><b>${esc(l.origin||"-")}</b></div>${hqSpecOf(l)?`<div><span>規格</span><b>${esc(hqSpecOf(l))}</b></div>`:""}<div><span>本社入荷日</span><b>${hqDateLabel(l.hq_received_date||l.planned_date)}</b></div>${l.ishioka_received_date?`<div><span>石岡入荷日</span><b>${hqDateLabel(l.ishioka_received_date)}</b></div>`:""}</div>
+ <div class="hqLotMeta"><div><span>数量</span><b>${qty}</b></div>${hqCountText(l)?`<div><span>基数</span><b>${esc(hqCountText(l))}</b></div>`:""}<div><span>量目</span><b>${esc(hqPackOf(l)||"-")}</b></div><div><span>仕入先</span><b>${esc(l.supplier||"-")}</b></div><div><span>産地</span><b>${esc(l.origin||"-")}</b></div>${hqSpecOf(l)?`<div><span>規格</span><b>${esc(hqSpecOf(l))}</b></div>`:""}<div><span>本社入荷日</span><b>${hqDateLabel(l.hq_received_date||l.planned_date)}</b></div>${l.ishioka_received_date?`<div><span>石岡入荷日</span><b>${hqDateLabel(l.ishioka_received_date)}</b></div>`:""}</div>
  ${hqShipLine(l)}${open?`<button class="btn green" style="width:100%;margin-top:10px" ${seikaEventAttrs("click","hqLotPage",[l.qr_key])}>開く</button>`:""}</div>`}
 function hqTimingLabel(t){return t==="当日分"?"当日発注分":t==="翌日分先送り"?"翌日発注分":(t||"")}
 function hqShipLine(l){
@@ -146,15 +161,15 @@ async function hqPendingPage(msg=""){
  }catch(e){document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 let hqStockRequest=0,hqStockReturn=null;
-function hqStockOpenLot(key,filter,stock,item){hqStockReturn=[filter,stock,item];return hqLotPage(key)}
+function hqStockOpenLot(key,filter,stock,item,date=""){hqStockReturn=[filter,stock,item,date];return hqLotPage(key)}
 function hqStockClearReturn(){hqStockReturn=null}
-async function hqStockPage(filter="",stock="在庫あり",item=""){
- filter=String(filter||"");item=String(item||"");
- stock=["在庫あり","在庫なし","すべて"].includes(stock)?stock:"在庫あり";setScreen("hqStockPage",[filter,stock,item]);
+async function hqStockPage(filter="",stock="在庫あり",item="",date=""){
+ filter=String(filter||"");item=String(item||"");date=String(date||"");
+ stock=["在庫あり","在庫なし","すべて"].includes(stock)?stock:"在庫あり";setScreen("hqStockPage",[filter,stock,item,date]);
  const request=++hqStockRequest;
- const tabs=["在庫あり","在庫なし","すべて"].map(x=>`<button class="filterBtn ${x===stock?"on":""}" ${seikaEventAttrs("click","hqStockPage",[filter,x,item])}>${x}</button>`).join("");
+ const tabs=["在庫あり","在庫なし","すべて"].map(x=>`<button class="filterBtn ${x===stock?"on":""}" ${seikaEventAttrs("click","hqStockPage",[filter,x,item,date])}>${x}</button>`).join("");
 
- pageShell("品目別在庫・ロット","品目を選んで合計とロットを確認",`<div class="card"><div class="filterBtns">${tabs}</div>${stock!=="在庫あり"?'<div class="small" style="margin-top:6px">在庫なしは、最近30日に動きがあったロットだけ出ます。出庫の取消はロットの履歴から行えます。</div>':""}<label class="label" for="hqStockItem">品目を選ぶ</label><select id="hqStockItem" class="input" ${seikaEventAttrs("change","hqStockPage",[filter,stock,{__seikaValue:true}])}><option value="">読み込んでいます…</option></select><label class="label" for="hqStockFilter">文字検索（補助）</label><input id="hqStockFilter" class="input" placeholder="品名・ロット番号・仕入先・産地" value="${esc(filter)}" ${seikaEventAttrs("change","hqStockPage",[{__seikaValue:true},stock,item])}></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
+ pageShell("品目別在庫・ロット","品目ごとに入荷の古い順に並んでいます",`<div class="card"><div class="filterBtns">${tabs}</div>${stock!=="在庫あり"?'<div class="small" style="margin-top:6px">在庫なしは、最近30日に動きがあったロットだけ出ます。出庫の取消はロットの履歴から行えます。</div>':""}<label class="label" for="hqStockItem">品目で絞り込み</label><select id="hqStockItem" class="input" ${seikaEventAttrs("change","hqStockPage",[filter,stock,{__seikaValue:true},date])}><option value="">読み込んでいます…</option></select><label class="label" for="hqStockFilter">文字検索（補助）</label><input id="hqStockFilter" class="input" placeholder="品名・ロット番号・仕入先・産地" value="${esc(filter)}" ${seikaEventAttrs("change","hqStockPage",[{__seikaValue:true},stock,item,date])}><label class="label" for="hqStockDate">入荷日で絞り込み</label><div style="display:flex;gap:8px"><input id="hqStockDate" type="date" class="input" value="${esc(date)}" ${seikaEventAttrs("change","hqStockPage",[filter,stock,item,{__seikaValue:true}])}>${date?`<button class="btn btn2" ${seikaEventAttrs("click","hqStockPage",[filter,stock,item,""])}>日付を外す</button>`:""}</div></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
  try{
   const since=new Date(Date.now()-30*864e5).toISOString();
   const q=x=>hqLots(x==="在庫あり"?"select=*&status=eq.在庫あり&order=item_name.asc,hq_received_date.asc&limit=1000":`select=*&status=eq.在庫なし&updated_at=gte.${encodeURIComponent(since)}&order=updated_at.desc&limit=500`);
@@ -163,24 +178,28 @@ async function hqStockPage(filter="",stock="在庫あり",item=""){
   const names=[...new Set(rows.map(l=>String(l.item_name||"")).filter(Boolean))];
   if(item&&!names.includes(item))names.push(item);
   names.sort((a,b)=>a.localeCompare(b,"ja"));
-  document.getElementById("hqStockItem").innerHTML='<option value="">品目を選んでください</option>'+names.map(n=>`<option value="${esc(n)}" ${n===item?"selected":""}>${esc(n)}</option>`).join("");
+  document.getElementById("hqStockItem").innerHTML='<option value="">すべての品目</option>'+names.map(n=>`<option value="${esc(n)}" ${n===item?"selected":""}>${esc(n)}</option>`).join("");
   if(item)rows=rows.filter(l=>String(l.item_name||"")===item);
   const f=filter.trim();if(f)rows=rows.filter(l=>[l.item_name,l.lot_no,l.supplier,l.origin].some(x=>String(x||"").includes(f)));
-  if(!item&&!f){document.getElementById("hqList").innerHTML=rows.length?'<div class="notice">品目を選ぶと合計とロット一覧が出ます。文字検索でも探せます。</div>':'<div class="notice">該当するロットはありません。</div>';return}
+  rows=hqFilterByDate(rows,date);
+  /* c195：品目を選ばなくても、品目ごとに入荷の古い順で一覧を出す（狭い冷蔵庫でも見たまま探せるように） */
+  if(!item){document.getElementById("hqList").innerHTML=hqLotGroupsHtml(rows,{open:l=>seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item,date])});return}
   const sum={};rows.filter(l=>l.status==="在庫あり").forEach(l=>{const k=l.item_name+"|"+l.unit;sum[k]=(sum[k]||0)+Number(l.current_qty||0)});
   const total=Object.entries(sum).map(([k,v])=>{const[n,u]=k.split("|");return `<tr><td style="padding:8px 4px;border-bottom:1px solid #e2e8f0">${esc(n)}</td><td style="padding:8px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap"><b>${hqQty(v)}</b> ${esc(u)}</td></tr>`}).join("");
-  document.getElementById("hqList").innerHTML=rows.length?(total?`<div class="card"><b>品目ごとの合計（在庫あり）</b><table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:15px">${total}</table></div>`:"")+`<h2 class="hqStockListTitle">ロット一覧（${rows.length}件）</h2>`+rows.map(l=>hqLotCard(l,false)+`<button class="btn hqBtnStockOpen" style="width:100%;margin:-4px 0 14px" ${seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item])}>開く</button>`).join(""):`<div class="notice">該当するロットはありません。</div>`;
+  document.getElementById("hqList").innerHTML=rows.length?(total?`<div class="card"><b>品目ごとの合計（在庫あり）</b><table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:15px">${total}</table></div>`:"")+`<h2 class="hqStockListTitle">ロット一覧（${rows.length}件）</h2>`+rows.map(l=>hqLotCard(l,false)+`<button class="btn hqBtnStockOpen" style="width:100%;margin:-4px 0 14px" ${seikaEventAttrs("click","hqStockOpenLot",[l.qr_key,filter,stock,item,date])}>開く</button>`).join(""):`<div class="notice">該当するロットはありません。</div>`;
  }catch(e){if(request===hqStockRequest&&currentScreen==="hqStockPage")document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 window.hqStockOpenLot=hqStockOpenLot;
-async function hqOutPage(filter=""){
- setScreen("hqOutPage",[filter]);
+async function hqOutPage(filter="",date=""){
+ filter=String(filter||"");date=String(date||"");setScreen("hqOutPage",[filter,date]);
  if(!hqCanOut())return hqHome();
- pageShell("使用出庫","古いものから順に並んでいます",`<button class="btn hqBtnScan" style="width:100%" ${seikaEventAttrs("click","hqScanPage",[])}>QRを読み取って出庫</button><div class="card"><input id="hqOutFilter" class="input" placeholder="品名で絞り込み" value="${esc(filter)}" ${seikaEventAttrs("change","hqOutPage",[{__seikaValue:true}])}></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
+ pageShell("使用出庫","品目ごとに、入荷の古い順に並んでいます",`<button class="btn hqBtnScan" style="width:100%" ${seikaEventAttrs("click","hqScanPage",[])}>QRを読み取って出庫</button><div class="card"><input id="hqOutFilter" class="input" placeholder="品名・ロット番号・産地で絞り込み" value="${esc(filter)}" ${seikaEventAttrs("change","hqOutPage",[{__seikaValue:true},date])}><label class="label" for="hqOutDate" style="margin-top:8px">入荷日で絞り込み</label><div style="display:flex;gap:8px"><input id="hqOutDate" type="date" class="input" value="${esc(date)}" ${seikaEventAttrs("change","hqOutPage",[filter,{__seikaValue:true}])}>${date?`<button class="btn btn2" ${seikaEventAttrs("click","hqOutPage",[filter,""])}>日付を外す</button>`:""}</div></div><div id="hqList"><div class="notice">読み込んでいます…</div></div>`);
  try{
   let rows=await hqLots("select=*&status=eq.在庫あり&order=hq_received_date.asc,created_at.asc&limit=1000");await hqLoadLimits();
-  const f=filter.trim();if(f)rows=rows.filter(l=>String(l.item_name).includes(f));
-  document.getElementById("hqList").innerHTML=rows.map(l=>hqLotCard(l)).join("")||'<div class="notice">出庫できる在庫はありません。</div>';
+  if(currentScreen!=="hqOutPage")return;
+  const f=filter.trim();if(f)rows=rows.filter(l=>[l.item_name,l.lot_no,l.origin,l.supplier].some(x=>String(x||"").includes(f)));
+  rows=hqFilterByDate(rows,date);
+  document.getElementById("hqList").innerHTML=rows.length?hqLotGroupsHtml(rows):`<div class="notice">${date||f?"条件に合う在庫はありません。":"出庫できる在庫はありません。"}</div>`;
  }catch(e){document.getElementById("hqList").innerHTML=`<div class="err">${esc(hqErr(e))}</div>`}
 }
 
@@ -209,6 +228,7 @@ async function hqLotPage(key,msg=""){
  }
  body+=`<div class="card"><b>このロットの履歴</b>${moves.map(m=>`<div style="padding:8px 0;border-top:1px solid rgba(148,163,184,.28)${m.cancelled_at?";opacity:.55":""}"><b>${esc(m.movement_type)}</b> ${hqQty(m.qty)}${esc(m.unit||"")}${m.destination?` → ${esc(m.destination)}`:""}${m.cancelled_at?' <span class="badge unset">取消済み</span>':""}<div class="small">${esc(m.user_name||"")} / ${esc(new Date(m.occurred_at).toLocaleString("ja-JP"))}${m.reason?` / ${esc(m.reason)}`:""}${m.memo?` / ${esc(m.memo)}`:""}</div>${hqCanCancelOut(m)&&l.status!=="取消"?`<button class="btn red" style="margin-top:6px;min-height:40px" ${seikaEventAttrs("click","hqCancelOut",[m.id,l.qr_key])}>この出庫を取り消す</button>`:""}</div>`).join("")||'<div class="small">まだありません。</div>'}</div>`;
  pageShell("本社の原料",`${esc(l.item_name)} / ${esc(l.status)}`,body);
+ if(document.getElementById("hqRecvCoop"))hqFillCoopList();
 }
 function hqReceiveForm(l){
  return `<div class="card hqReceive"><b style="font-size:18px">受け入れ（品質評価と確定）</b>
@@ -216,9 +236,14 @@ function hqReceiveForm(l){
  <label class="label" style="margin-top:10px">品質評価</label><div class="hqGrades">${Object.entries(HQ_GRADE).map(([k,v])=>`<label class="hqGrade hqGrade_${k}"><input type="radio" name="hqGrade" value="${k}" ${k==="good"?"checked":""} ${seikaEventAttrs("change","hqToggleGrade",[])}> ${v}</label>`).join("")}</div>
  <div id="hqIssueBox" style="display:none"><label class="label" style="margin-top:10px">気になった点</label><div class="hqIssues">${HQ_ISSUES.map(x=>`<label><input type="checkbox" class="hqIssue" value="${esc(x)}"> ${esc(x)}</label>`).join("")}</div>
  <label class="label" style="margin-top:10px">写真（要確認・不良は1枚以上必須）</label><input id="hqPhotoInput" type="file" accept="image/*" capture="environment" multiple class="input" ${seikaEventAttrs("change","hqAddPhotos",[])}><div id="hqPhotoList" class="small">写真はまだありません。</div></div>
+ <label class="label" style="margin-top:10px" for="hqRecvCoop">単協名（分かるときだけ）</label><input id="hqRecvCoop" class="input" list="hqRecvCoopList" autocomplete="off" maxlength="60" placeholder="例：JA○○ ○○部会" value="${esc(l.cooperative_name||"")}" data-orig="${esc(l.cooperative_name||"")}"><datalist id="hqRecvCoopList"></datalist><div class="small">仕入先：${esc(l.supplier||"-")}。石岡で入っている単協名は、はじめから入っています。</div>
  <label class="label" style="margin-top:10px">メモ（任意）</label><input id="hqRecvMemo" class="input">
  <button id="hqRecvBtn" class="btn hqBtnConfirm" style="width:100%;margin-top:14px" ${seikaEventAttrs("click","hqDoReceive",[l.id,l.qr_key])}>確定して本社の在庫にする</button>
  <div class="small" style="margin-top:6px">「確定」を押したときに本社の在庫になります。</div></div>`}
+/* c195：単協名の候補（本社・石岡で使ったことのある名前） */
+async function hqFillCoopList(){const dl=document.getElementById("hqRecvCoopList");if(!dl||dl.dataset.done)return;dl.dataset.done="1"
+ ;try{const a=await Promise.all([hqLots("select=cooperative_name&cooperative_name=not.is.null&order=updated_at.desc&limit=300").catch(()=>[]),qrSelect("qr_lots","select=cooperative_name&cooperative_name=not.is.null&order=created_at.desc&limit=300").catch(()=>[])])
+ ;const names=[...new Set(a.flat().map(r=>String(r.cooperative_name||"").trim()).filter(Boolean))].slice(0,80);dl.innerHTML=names.map(n=>`<option value="${esc(n)}">`).join("")}catch(e){}}
 function hqToggleGrade(){const g=document.querySelector('input[name="hqGrade"]:checked')?.value;const box=document.getElementById("hqIssueBox");if(box)box.style.display=g&&g!=="good"?"block":"none"}
 async function hqAddPhotos(){
  const input=document.getElementById("hqPhotoInput");const files=[...(input?.files||[])];
@@ -245,6 +270,9 @@ async function hqDoReceive(lotId,key){
  hqBusy=true;const btn=document.getElementById("hqRecvBtn");if(btn){btn.disabled=true;btn.textContent="保存中…"}
  try{
   const paths=[];if(grade!=="good")for(const p of hqPhotos)paths.push(await hqUpload(lotId,p.blob));
+  /* c195：単協名を変えたときだけ保存（受け入れの確定より先に） */
+  const coopEl=document.getElementById("hqRecvCoop"),coop=String(coopEl?.value||"").trim();
+  if(coopEl&&coop!==String(coopEl.dataset.orig||"").trim())await hqRpc("hq_set_lot_coop_v1199c195",{p_lot_id:lotId,p_coop:coop||null});
   await hqRpc("hq_receive_v1400",{p_operation_id:newId(),p_lot_id:lotId,p_qty:qty,p_grade:grade,p_issues:grade==="good"?[]:issues,p_quality_memo:document.getElementById("hqRecvMemo")?.value||null,p_photo_paths:paths});
   hqBusy=false;hqPhotos=[];
   const direct=(await hqLots(`select=source_kind&id=eq.${lotId}`).catch(()=>[]))[0]?.source_kind==="本社直接入荷";
@@ -1425,11 +1453,32 @@ async function h2C171SwapSave(){
  finally{H2.busy=false}
 }
 function h2C137OnBreak(mem){const open=new Set(mem.filter(m=>!m.end_at).map(m=>m.staff_id));return [...new Set(mem.filter(m=>m.end_reason==='休憩'&&!open.has(m.staff_id)).map(m=>m.staff_name))]}
+/* c197：下処理の結果のまとめ（作業終了後の画面の上に出す。見るだけ） */
+async function h2C197SummaryHtml(w,mem,mats){
+ const{h2UsedKg,h2Yield}=X;
+ try{
+  await window.hqAddLotParty?.(mats);
+  const u=h2UsedKg(mats),raw=Number(w.report_raw_kg)>0?Number(w.report_raw_kg):(u.unknown?null:u.kg),y=Number(w.yield_kg),rate=h2Yield(w,mats);
+  const work=mem.filter(m=>m.phase==="作業"),min=work.reduce((s,m)=>s+mins2(m.start_at,m.end_at),0),people=new Set(work.map(m=>m.staff_id)).size,kgph=min>0&&y>0?y/(min/60):null;
+  let st=null;try{st=(await sel2("hq_yield_item_standards_v1199c196",`select=*&item_name=eq.${encodeURIComponent(w.raw_item_name||"")}`))[0]||null}catch(e){}
+  const lowR=st?.standard_rate!=null&&rate!=null?rate*100<Number(st.standard_rate)-1e-9:null,lowK=st?.standard_kg_per_hour!=null&&kgph!=null?kgph<Number(st.standard_kg_per_hour)-1e-9:null;
+  const n1=v=>v==null||!Number.isFinite(v)?"—":(Math.round(v*10)/10).toFixed(1);
+  const box=(label,val,unit,std,low)=>`<div style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;line-height:1.2;color:${low===true?"#b91c1c":low===false?"#15803d":"#334155"}">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`;
+  const parts=X.h2OutputParts(w);
+  return `<div class="card" id="c197Summary"><b style="font-size:19px">結果（日報の数字）</b>${w.yield_kg==null?'<div class="notice" style="margin-top:6px">まだ出来高が入っていません。</div>':""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${box("歩留まり",rate==null?"—":n1(rate*100),"%",st?.standard_rate??null,lowR)}${box("1人1時間で作った量",n1(kgph),"kg",st?.standard_kg_per_hour??null,lowK)}</div>
+  <div class="hqLotMeta"><div><span>出来高</span><b>${kg2(w.yield_kg)}kg</b></div><div><span>使用原料</span><b>${raw==null?"—":kg2(raw)+"kg"}${u.est&&!(Number(w.report_raw_kg)>0)?"（推定）":""}</b></div><div><span>廃棄</span><b>${kg2(w.waste_kg)}kg</b></div><div><span>作業</span><b>${people}人・${n1(min/60)}人時</b></div></div>
+  ${parts.length>1?`<div class="small" style="margin-top:6px">${parts.map(p=>`${esc(p.name)} ${kg2(p.yield_kg)}kg`).join("　")}</div>`:""}
+  ${mats.length?`<div class="small" style="margin-top:6px">${mats.map(m=>`原料 ${esc(m.lot_no||"")}：${m.qty==null?"—":hqQty(m.qty)}${m.unit==="kg"?"kg":"ケース"}　${esc(window.hqLotPartyText?window.hqLotPartyText(m):"")}`).join("<br>")}</div>`:""}</div>`;
+ }catch(e){return ""}
+}
 async function h2C120WorkPage(w,mem,mats,msg='',pauses=[]){
  const open=mem.filter(m=>!m.end_at),ended=!!w.ended_at||w.status==='入力待ち',active=!ended&&w.status==='作業中',signatures=ended&&(['submitted','confirmed'].includes(w.review_status))?await h2C120Signatures(w.id):[];
  const title=`${w.raw_item_name||''} → ${X.h2OutputParts(w).map(p=>p.name).filter(Boolean).join('・')||w.product_name||''}`;
  const review=h2C120ReviewLabel(w),canReview=h2CanBoss()&&ended;
  let body=`${okHtml(msg)}<div class="card h2Work s${esc(w.status)}"><div class="itemHead"><div><b style="font-size:21px">${esc(title)}</b><div class="small">${esc(w.place||'')} ／ ${esc(w.work_date||'')} ／ 開始 ${time2(w.started_at)}${w.ended_at?` ／ 終了 ${time2(w.ended_at)}`:''}</div></div><span class="h2Badge h2B${esc(w.status)}">${esc(ended?'作業終了':w.status)}</span></div><div class="small" style="margin-top:6px">確認状況：<b>${esc(review)}</b>${w.review_reason?` ／ ${esc(w.review_reason)}`:''}</div></div>`;
+ /* c197：作業が終わったら、日報を開かなくても出来高・原料・歩留まり・人時生産性がすぐ見えるように */
+ if(ended)body+=await h2C197SummaryHtml(w,mem,mats);
  if(active&&h2CanPrep()){
   let palletEntries=[];try{const rows=await r2('hq_work_pallet_list_v1199c122',{p_work_ids:[w.id]});palletEntries=Array.isArray(rows)?rows:(Array.isArray(rows?.entries)?rows.entries:[])}catch(e){palletEntries=[]}
   body+=`<div class="card" id="c112Materials"><b style="font-size:22px">作業中の原料・使用数</b><div class="small">原料は、パレット（大型容器は1基）ごとに記録します。</div><button class="btn c122Read h2Big" style="margin-top:10px" ${btnAttr('h2PalletOpenReader',[w.id])}>原料のQRを読む（1パレット・1基ずつ）</button><div id="c122PalletBox"></div>${mats.map(m=>`<div class="c122Material"><b>${esc(m.item_name)}　${esc(m.lot_no)}</b>${h2PalletRecordsHtml(m,palletEntries)}</div>`).join('')}<details class="c122Manual"><summary>数を手で直す</summary><div class="small">パレット記録ができないときだけ使います。</div>${mats.map(m=>`<label class="label" style="margin-top:8px">${esc(m.item_name)} ${esc(m.lot_no)}（${m.unit==='kg'?'kg':'ケース'}）</label><div class="row"><input id="c112Qty_${esc(m.id)}" class="input" inputmode="decimal" data-c119="1" data-lot="${esc(m.lot_id)}" data-unit="${esc(m.unit)}" data-pack="${esc(m.pack_kg||'')}" value="${m.qty==null?'':hqQty(m.qty)}" placeholder="使った合計数"><button class="btn btn2" ${btnAttr('h2SaveMaterialQty',[w.id,m.id])}>使用数を保存</button></div><button class="btn green" style="width:100%;margin-top:6px" ${btnAttr('h2MatUseAll',[w.id,m.id,'save'])}>使い切った（残り全部・自動で入れて保存）</button><div class="small c119Kg" data-for="c112Qty_${esc(m.id)}"></div>`).join('')}</details></div>`;
@@ -1814,16 +1863,23 @@ async function hqPrepCheckPage(from="",to="",only="未確定",msg=""){
   let q=`select=*&kind=eq.下処理&work_date=gte.${from}&work_date=lte.${to}&order=work_date.desc,started_at.desc&limit=500`;
   if(only==="未確定")q=`select=*&kind=eq.下処理&confirm_status=eq.未確定&status=neq.取消&order=work_date.asc,started_at.asc&limit=500`;
   else if(only!=="すべて")q+=`&confirm_status=eq.${encodeURIComponent(only)}`;
-  const works=await h2Works(q);const ids=works.map(w=>w.id);const[mats,mem,signatures]=await Promise.all([h2Materials(ids),h2Members(ids),Promise.all(ids.map(id=>r2('hq_prep_signatures_v1199c121',{p_work_id:id}).catch(()=>[])))]);const signatureByWork=new Map(ids.map((id,i)=>[id,Array.isArray(signatures[i])?signatures[i][0]:null]));
+  const works=await h2Works(q);const ids=works.map(w=>w.id);const[mats,mem,signatures]=await Promise.all([h2Materials(ids),h2Members(ids),Promise.all(ids.map(id=>r2('hq_prep_signatures_v1199c121',{p_work_id:id}).catch(()=>[])))]);await hqAddLotParty(mats);const signatureByWork=new Map(ids.map((id,i)=>[id,Array.isArray(signatures[i])?signatures[i][0]:null]));
   h2Set("h2CkList",works.length?works.map(w=>checkCard(w,mats.filter(m=>m.work_id===w.id),mem.filter(m=>m.work_id===w.id),signatureByWork.get(w.id))).join(""):'<div class="notice">該当する下処理はありません。</div>');
  }catch(e){h2Set("h2CkList",`<div class="err">${esc(h2Err(e))}</div>`)}
 }
+/* c195：下処理の原料に、本社ロットの仕入先・単協名を付ける（確認の画面で見えるように） */
+async function hqAddLotParty(mats){const ids=[...new Set((mats||[]).map(m=>m.lot_id).filter(Boolean))];if(!ids.length)return mats
+ ;const map=new Map();try{for(let i=0;i<ids.length;i+=60)for(const l of await hqLots(`select=id,supplier,cooperative_name,origin&id=in.(${ids.slice(i,i+60).join(",")})`))map.set(String(l.id),l)}catch(e){}
+ ;for(const m of mats){const l=map.get(String(m.lot_id));if(l){m.lot_supplier=l.supplier||"";m.lot_coop=l.cooperative_name||"";m.lot_origin=l.origin||""}}return mats}
+function hqLotPartyText(m){return [m.lot_supplier?`仕入先 ${m.lot_supplier}`:"",m.lot_coop?`単協 ${m.lot_coop}`:""].filter(Boolean).join("／")||"仕入先・単協名 なし"}
+function hqMatsPartyHtml(mats){if(!mats?.length)return"";return `<div class="small" style="margin-top:6px">${mats.map(m=>`原料 ${esc(m.lot_no||"")}：${esc(hqLotPartyText(m))}`).join("<br>")}</div>`}
 function checkCard(w,mats,mem,signature=null){
  const d=h2Diff(w,mats),u=h2UsedKg(mats),yr=h2Yield(w,mats);
  const people=new Set(mem.filter(m=>m.phase==="作業").map(m=>m.staff_id)).size,min=mem.filter(m=>m.phase==="作業").reduce((s,m)=>s+mins2(m.start_at,m.end_at),0);
  const old=w.confirm_status==="未確定"&&w.work_date<hqToday();
  return `<div class="card h2Work s${esc(w.status)}" ${old?'style="border:2px solid #dc2626"':""}><div class="itemHead"><div><b style="font-size:18px">${esc(w.raw_item_name||"")} → ${esc(w.product_name||"")}</b><div class="small">${esc(w.work_date)} ${esc(w.place||"")} ／ ${esc(w.status)}${old?' <span class="h2Red">前の日から未確定</span>':""}</div></div><span class="badge ${w.confirm_status==="確定"?"normal":w.confirm_status==="取消"?"unset":"warn"}">${esc(w.confirm_status)}</span></div>
  <div class="hqLotMeta"><div><span>使用原料</span><b>${u.kg?kg2(u.kg)+"kg":"—"}${u.unknown?"＋量目不明":""}${window.__h2.h2EstTag(u.kg&&u.est)}</b></div><div><span>出来高</span><b>${kg2(w.yield_kg)}kg</b></div><div><span>廃棄</span><b>${kg2(w.waste_kg)}kg${window.__h2.h2EstTag(w.waste_kg!=null&&window.__h2.h2WasteEst(w))}</b></div><div><span>不明ロス</span><b class="${d&&Math.abs(d.rate)>=0.1?"h2Red":""}">${d&&!window.__h2.h2WasteEst(w)?`${kg2(d.kg)}kg（${pct2(d.rate)}）`:"—"}</b></div><div><span>歩留まり</span><b>${pct2(yr)}${window.__h2.h2EstTag(yr!=null&&u.est)}</b></div><div><span>作業</span><b>${people}名 ${hm2(min)}</b></div></div>
+ ${hqMatsPartyHtml(mats)}
  ${w.confirm_status==="確定"?`<div class="small">確定：${esc(w.confirmed_by_name||"")} ${dt2(w.confirmed_at)}${w.stock_applied?" ／ 在庫に反映済み":" ／ 在庫には反映していません（オフの期間）"}</div>`:""}
  ${signature?`<div class="small" style="margin-top:6px">入力者：${esc(signature.signer_name||'')}</div>`:''}${window.c117StandardBadge?window.c117StandardBadge(w,mats):''}<div class="row" style="margin-top:8px">${h2CanBoss()&&w.confirm_status!=="取消"&&w.status!=="作業中"?`<button class="btn hqBtnPrepCheck" ${btnAttr("hqPrepConfirmPage",[w.id])}>${w.confirm_status==="確定"?"修正・取消":"確認して確定"}</button>`:""}<button class="btn btn2" ${btnAttr("hqWorkPage",[w.id])}>作業の記録</button></div></div>`;
 }
@@ -1839,7 +1895,7 @@ async function hqPrepConfirmPage(id,msg=""){
  if(!h2CanBoss())return hqHome();
  setScreen("hqPrepConfirmPage",[id,msg]);pageShell("下処理の確定","",h2Loading());
  let w,mats,mem;
- try{w=(await h2Works(`select=*&id=eq.${id}`))[0];if(!w)throw new Error("下処理が見つかりません");[mats,mem]=await Promise.all([h2Materials([id]),h2Members([id])])}catch(e){return pageShell("下処理の確定","エラー",`<div class="err">${esc(h2Err(e))}</div>`)}
+ try{w=(await h2Works(`select=*&id=eq.${id}`))[0];if(!w)throw new Error("下処理が見つかりません");[mats,mem]=await Promise.all([h2Materials([id]),h2Members([id])]);await hqAddLotParty(mats)}catch(e){return pageShell("下処理の確定","エラー",`<div class="err">${esc(h2Err(e))}</div>`)}
  if(w.c120_flow===true)return hqWorkPage(id,msg);
  if(w.confirm_status==='確定')return h2CorrectPrepPage(id,msg);
  const on=await h2Stage2(true);const d=h2Diff(w,mats);
@@ -1848,7 +1904,7 @@ async function hqPrepConfirmPage(id,msg=""){
  pageShell("下処理の確定",`${esc(w.work_date)} ${esc(w.product_name||"")}`,`${okHtml(msg)}
  <div class="card"><b style="font-size:19px">${esc(w.raw_item_name||"")} → ${esc(w.product_name||"")}</b><div class="small">${esc(w.work_date)}（この日の数字として記録します）／ ${esc(w.place||"")} ／ 入力：${esc(w.inputs_saved_by_name||"未入力")}</div>
  <div class="small" style="margin-top:4px">${on?"確定すると、下の使用数だけ原料の在庫を減らします。":"いまは在庫反映がオフです。確定しても原料の在庫は減りません（記録だけ）。"}</div></div>
- <div class="card"><b>使用原料</b>${mats.map(m=>`<label class="label" style="margin-top:8px">${esc(m.lot_no)}（${m.unit==="kg"?"kg":"ケース"}${m.pack_kg?`・1箱あたり${hqQty(m.pack_kg)}kg（${m.kg_basis==="実測"?"量った重さから":"量目・推定"}）`:"・量目不明"}）</label><input class="input h2CfQty" data-id="${esc(m.id)}" data-unit="${esc(m.unit)}" data-pack="${esc(m.pack_kg||'')}" inputmode="decimal" value="${m.qty==null?"":hqQty(m.qty)}">`).join("")}
+ <div class="card"><b>使用原料</b>${mats.map(m=>`<label class="label" style="margin-top:8px">${esc(m.lot_no)}（${m.unit==="kg"?"kg":"ケース"}${m.pack_kg?`・1箱あたり${hqQty(m.pack_kg)}kg（${m.kg_basis==="実測"?"量った重さから":"量目・推定"}）`:"・量目不明"}）</label><div class="small">${esc(hqLotPartyText(m))}</div><input class="input h2CfQty" data-id="${esc(m.id)}" data-unit="${esc(m.unit)}" data-pack="${esc(m.pack_kg||'')}" inputmode="decimal" value="${m.qty==null?"":hqQty(m.qty)}">`).join("")}
  <div class="row" style="margin-top:8px"><div><label class="label">廃棄（kg）${w.waste_kg!=null?(window.__h2.h2WasteEst(w)?"・推定（自動計算）":"・実測"):""}</label><input id="h2CfW" class="input" inputmode="decimal" value="${w.waste_kg==null?"":hqQty(w.waste_kg)}"><div id="h2CfDiff" class="small" style="margin-top:6px">${h2DiffHtml(d)}</div></div><div>${w.outputs?.length>1?X.h2OutputParts(w).map(p=>`<label class="label">${esc(p.name)}の出来高（kg）</label><input class="input h2OutputQty" data-master="${esc(p.master_id)}" inputmode="decimal" value="${p.yield_kg==null?"":hqQty(p.yield_kg)}">`).join(""):`<label class="label">出来高（kg）</label><input id="h2CfY" class="input" inputmode="decimal" value="${w.yield_kg==null?"":hqQty(w.yield_kg)}">`}</div></div>
  <div class="hqLotMeta" style="margin-top:8px"><div><span>不明ロス（使用−出来高−廃棄）</span><b class="${d&&Math.abs(d.rate)>=0.1?"h2Red":""}">${d?`${kg2(d.kg)}kg（${pct2(d.rate)}）`:"—"}</b></div><div><span>歩留まり率</span><b>${pct2(h2Yield(w,mats))}${window.__h2.h2EstTag(u.est)}</b></div>${h2CanMoney()?`<div><span>単価（市場・週平均）</span><b>${price==null?"未計算":`${hqKg(price)}円/kg`}</b></div><div><span>歩留まり原価</span><b>${cost==null?"未計算":`${hqKg(Math.round(cost*10)/10)}円/kg`}</b></div>`:""}</div>
  ${d&&Math.abs(d.rate)>=0.1?'<div class="err" style="margin-top:8px">差が10%以上あります。数を確かめてください。</div>':""}
@@ -2050,7 +2106,7 @@ async function hqWorkComparePage(from="",to=""){
 }
 function h2CmpFrom(v,to){return hqWorkComparePage(v,to)}
 function h2CmpTo(from,v){return hqWorkComparePage(from,v)}
-window.h2MakePdfC69=h2MakePdf;window.h2QrC69=h2Qr;Object.assign(window,{hqPrepCheckPage,h2CkFilter,h2ToggleStage2,hqPrepConfirmPage,h2ConfirmPrep,h2CancelPrep,hqPrepMasterPage,h2SaveMaster,h2EditMaster,h2ToggleMaster,hqStaffPage,h2TeamChanged,h2SaveStaff,h2EditStaff,h2SaveStaffEdit,h2DeleteStaff,hqStaffPrintPage,h2PrintBoard,h2PrintOps,hqTaskPlacePage,h2SaveTask,h2SavePlace,h2DeleteTask,h2DeletePlace,hqWorkTimePage,h2ExcelWorkTime,hqWorkComparePage,h2CmpFrom,h2CmpTo});
+window.h2MakePdfC69=h2MakePdf;window.h2QrC69=h2Qr;Object.assign(window,{hqAddLotParty,hqLotPartyText,hqPrepCheckPage,h2CkFilter,h2ToggleStage2,hqPrepConfirmPage,h2ConfirmPrep,h2CancelPrep,hqPrepMasterPage,h2SaveMaster,h2EditMaster,h2ToggleMaster,hqStaffPage,h2TeamChanged,h2SaveStaff,h2EditStaff,h2SaveStaffEdit,h2DeleteStaff,hqStaffPrintPage,h2PrintBoard,h2PrintOps,hqTaskPlacePage,h2SaveTask,h2SavePlace,h2DeleteTask,h2DeletePlace,hqWorkTimePage,h2ExcelWorkTime,hqWorkComparePage,h2CmpFrom,h2CmpTo});
 Object.assign(X,{workTimeData,workTimeSummary,workCompare,kgh,GROUPS});
 })();
 
@@ -2301,31 +2357,101 @@ async function yieldData(from,to){
   })});
 }
 function yieldAvg(list){const by={};list.forEach(r=>{const k=r.item+"|"+r.product;const o=by[k]=by[k]||{item:r.item,product:r.product,n:0,est:0,y:0,ws:0,used:0,costW:0,costY:0};o.n++;if(r.usedEst||r.wasteEst)o.est++;o.y+=r.yield;o.ws+=r.waste;o.used+=r.used||0;if(r.cost!=null){o.costW+=r.cost*r.yield;o.costY+=r.yield}});return Object.values(by).map(o=>({...o,rate:o.used>0?o.y/o.used:(o.y+o.ws>0?o.y/(o.y+o.ws):null),cost:o.costY>0?o.costW/o.costY:null})).sort((a,b)=>a.item.localeCompare(b.item,"ja")||a.product.localeCompare(b.product,"ja"))}
-async function hqYieldPage(month="",tab="日報"){
- if(!h2CanReport())return hqHome();month=h2Month(month);setScreen("hqYieldPage",[month,tab]);
+/* c196：歩留まり管理を見やすく。原料の品目ごとに「歩留まり」と「人時生産性（1人1時間あたりの出来高kg）」を、標準と並べて出す。
+   人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数（100kg作るのにかかる人時）はその逆数。 */
+const Y196_TABS=[["まとめ","まとめ"],["日報","日ごと"],["平均","仕掛品別"],["推移","推移"],["標準","標準の設定"]];
+async function y196Standards(){try{return await sel2("hq_yield_item_standards_v1199c196","select=*&order=item_name.asc")}catch(e){return[]}}
+function y196StdMap(list){return new Map((list||[]).map(s=>[String(s.item_name),s]))}
+async function y196Works(from,to){
+ const works=await h2Works(`select=*&kind=eq.下処理&confirm_status=eq.確定&work_date=gte.${from}&work_date=lte.${to}&order=work_date.asc,started_at.asc&limit=5000`);
+ const ids=works.map(w=>w.id);const[mats,mem]=await Promise.all([h2Materials(ids),h2Members(ids)]);
+ return works.map(w=>{const ms=mats.filter(m=>m.work_id===w.id),mm=mem.filter(m=>m.work_id===w.id&&m.phase==="作業");const u=h2UsedKg(ms);
+  const rawKg=Number(w.report_raw_kg)>0?Number(w.report_raw_kg):(u.unknown?null:u.kg);const y=Number(w.yield_kg)||0,min=mm.reduce((s,m)=>s+mins2(m.start_at,m.end_at),0);
+  return{w,id:w.id,date:w.work_date,item:w.raw_item_name||"",products:X.h2OutputParts(w).map(p=>p.name).filter(Boolean).join("・")||w.product_name||"",yield:y,raw:rawKg,rate:h2Yield(w,ms),usedEst:!!u.est,
+   people:new Set(mm.map(m=>m.staff_id)).size,min,kgph:min>0&&y>0?y/(min/60):null,waste:Number(w.waste_kg)}});
+}
+/* 標準と比べる。下回ったら true（標準が未設定・数字がないときは null） */
+function y196Judge(r,s){const lowRate=s&&s.standard_rate!=null&&r.rate!=null?r.rate*100<Number(s.standard_rate)-1e-9:null,lowKgph=s&&s.standard_kg_per_hour!=null&&r.kgph!=null?r.kgph<Number(s.standard_kg_per_hour)-1e-9:null;return{lowRate,lowKgph,low:lowRate===true||lowKgph===true}}
+function y196Sum(rows){const o={n:rows.length,yield:0,raw:0,min:0,people:0};for(const r of rows){o.yield+=r.yield;if(r.raw)o.raw+=r.raw;o.min+=r.min}
+ o.rate=o.raw>0?o.yield/o.raw:null;o.kgph=o.min>0&&o.yield>0?o.yield/(o.min/60):null;o.mh100=o.yield>0&&o.min>0?(o.min/60)/o.yield*100:null;return o}
+const y196Num=v=>v==null||!Number.isFinite(v)?"—":(Math.round(v*10)/10).toFixed(1);
+function y196Cell(label,val,std,low,unit=""){const c=low===true?"#b91c1c":low===false?"#15803d":"#334155";
+ return `<div style="flex:1;min-width:140px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;color:${c};line-height:1.2">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`}
+function y196ItemCard(item,rows,s,opts={}){
+ const t=y196Sum(rows),lowRate=s?.standard_rate!=null&&t.rate!=null?t.rate*100<Number(s.standard_rate)-1e-9:null,lowK=s?.standard_kg_per_hour!=null&&t.kgph!=null?t.kgph<Number(s.standard_kg_per_hour)-1e-9:null;
+ const lows=rows.filter(r=>y196Judge(r,s).low).length;
+ const list=opts.detail?rows.slice().reverse().map(r=>{const j=y196Judge(r,s);return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #e2e8f0;cursor:pointer" ${btnAttr("hqWorkPage",[r.id])}><span>${esc(hqDateLabel(r.date))} ${esc(r.products)}</span><span><b style="color:${j.lowRate?"#b91c1c":"inherit"}">${r.rate==null?"—":pct2(r.rate)}</b>　<b style="color:${j.lowKgph?"#b91c1c":"inherit"}">${y196Num(r.kgph)}kg/人時</b></span></div>`}).join(""):"";
+ return `<div class="card" style="${s?.focus?"border:3px solid #0f766e":""}"><div class="itemHead" style="align-items:center"><b style="font-size:22px">${esc(item)}</b><span>${s?.focus?'<span class="badge normal">重点品目</span> ':""}${lows?`<span class="badge warn">標準を下回った ${lows}回</span>`:""}</span></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${y196Cell("歩留まり（月の合計）",t.rate==null?"—":y196Num(t.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),lowRate,"%")}${y196Cell("人時生産性（1人1時間）",y196Num(t.kgph),s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),lowK,"kg")}</div>
+ <div class="small" style="margin-top:6px">${t.n}回 ／ 出来高 ${kg2(t.yield)}kg ／ 人時 ${y196Num(t.min/60)}人時${t.mh100!=null?` ／ 出来高工数 100kgあたり ${y196Num(t.mh100)}人時`:""}</div>${list?`<div style="margin-top:6px">${list}</div>`:""}</div>`}
+async function hqYieldPage(month="",tab="まとめ"){
+ if(!h2CanReport())return hqHome();month=h2Month(month);tab=Y196_TABS.some(t=>t[0]===tab)?tab:"まとめ";setScreen("hqYieldPage",[month,tab]);
  const money=h2CanMoney();
- pageShell("歩留まり管理","製造日報・平均・月ごとの推移（確定した下処理）",`<div class="card"><label class="label">月</label><input type="month" class="input" value="${esc(month)}" ${seikaEventAttrs("change","hqYieldPage",[{__seikaValue:true},tab])}>
- <div class="h2Tabs" style="margin-top:8px">${["日報","平均","推移"].map(k=>`<button class="btn ${tab===k?"hqBtnYield":"btn2"}" ${btnAttr("hqYieldPage",[month,k])}>${k==="日報"?"製造日報":k==="平均"?"品目・仕掛品の平均":"年度の推移"}</button>`).join("")}</div>
- <button class="btn hqBtnExcelOut" style="width:100%;margin-top:8px" ${btnAttr("h2ExcelYield",[month])}>この月の歩留まりをExcelにする</button>
- <div class="small" style="margin-top:6px">歩留まり率＝出来高÷使用原料kg。使用原料kgは、日報で量って入れた重さです（それより前の記録は量目で計算した「推定」です）。廃棄を量らない品目の廃棄は自動計算（推定）です。${money?"歩留まり原価（1kgあたり）＝単価×使用原料kg÷出来高。単価は作業日の週の市場価格の平均です。":""}</div></div><div id="h2YdBody">${h2Loading()}</div>`);
+ pageShell("歩留まり管理","歩留まりと人時生産性を標準と比べる（確定した下処理）",`<div class="card"><label class="label">月</label><input type="month" class="input" value="${esc(month)}" ${seikaEventAttrs("change","hqYieldPage",[{__seikaValue:true},tab])}>
+ <div class="h2Tabs" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${Y196_TABS.map(([k,l])=>`<button class="btn ${tab===k?"hqBtnYield":"btn2"}" ${btnAttr("hqYieldPage",[month,k])}>${l}</button>`).join("")}</div>
+ <details style="margin-top:8px"><summary class="small"><b>数字の意味</b></summary><div class="small" style="margin-top:4px">歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時（人時生産性の逆）。緑は標準どおり、赤は標準を下回った数字です。${money?"歩留まり原価は「仕掛品別」とExcelに出ます。":""}</div></details>
+ <button class="btn hqBtnExcelOut" style="width:100%;margin-top:8px" ${btnAttr("h2ExcelYield",[month])}>この月の歩留まりをExcelにする</button></div><div id="h2YdBody">${h2Loading()}</div>`);
  try{
+  if(tab==="標準")return y196StdTab(month);
   if(tab==="推移"){
-   const fy=h2FiscalStart(month);const from=`${fy}-09-01`,to=`${fy+1}-08-31`;const list=await yieldData(from,to>hqToday()?hqToday():to);
+   const fy=h2FiscalStart(month);const from=`${fy}-09-01`,to0=`${fy+1}-08-31`;const[rows,std]=await Promise.all([y196Works(from,to0>hqToday()?hqToday():to0),y196Standards()]);const sm=y196StdMap(std);
    const months=[];for(let i=0;i<12;i++){const d=new Date(fy,8+i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`)}
-   const keys=yieldAvg(list).map(o=>o.item+"|"+o.product);
-   const cell=(k,m)=>{const l=list.filter(r=>r.date.startsWith(m)&&r.item+"|"+r.product===k);if(!l.length)return"—";const a=yieldAvg(l)[0];return `${pct2(a.rate)}${money&&a.cost!=null?`<div class="small">${hqKg(Math.round(a.cost))}円</div>`:""}`};
-   h2Set("h2YdBody",`<div class="card" style="overflow-x:auto"><b>${fy}年度（${fy}年9月〜${fy+1}年8月）</b><table class="h2Tbl"><tr><th>原料 → 仕掛品</th>${months.map(m=>`<th>${Number(m.slice(5))}月</th>`).join("")}</tr>${keys.map(k=>`<tr><td>${esc(k.replace("|"," → "))}</td>${months.map(m=>`<td>${cell(k,m)}</td>`).join("")}</tr>`).join("")||'<tr><td>確定した下処理がありません</td></tr>'}</table></div>`);
+   const items=[...new Set(rows.map(r=>r.item))].sort((a,b)=>(sm.get(b)?.focus?1:0)-(sm.get(a)?.focus?1:0)||a.localeCompare(b,"ja"));
+   const cell=(item,m,k)=>{const l=rows.filter(r=>r.item===item&&r.date.startsWith(m));if(!l.length)return"<td>—</td>";const t=y196Sum(l),s=sm.get(item);const v=k==="rate"?(t.rate==null?null:t.rate*100):t.kgph;const st=k==="rate"?s?.standard_rate:s?.standard_kg_per_hour;const low=v!=null&&st!=null&&v<Number(st)-1e-9;return `<td style="${low?"color:#b91c1c;font-weight:800":""}">${y196Num(v)}</td>`};
+   h2Set("h2YdBody",`<div class="card" style="overflow-x:auto"><b>${fy}年度（${fy}年9月〜${fy+1}年8月）</b><div class="small">上の段：歩留まり（%）、下の段：人時生産性（kg/人時）。赤は標準を下回った月です。</div><table class="h2Tbl"><tr><th>原料</th><th></th>${months.map(m=>`<th>${Number(m.slice(5))}月</th>`).join("")}</tr>${items.map(it=>{const s=sm.get(it);return `<tr><td rowspan="2"><b>${esc(it)}</b>${s?.focus?"<div class=\"small\">重点</div>":""}</td><td class="small">歩留まり${s?.standard_rate!=null?`<br>標準${s.standard_rate}%`:""}</td>${months.map(m=>cell(it,m,"rate")).join("")}</tr><tr><td class="small">kg/人時${s?.standard_kg_per_hour!=null?`<br>標準${s.standard_kg_per_hour}`:""}</td>${months.map(m=>cell(it,m,"kgph")).join("")}</tr>`}).join("")||'<tr><td>確定した下処理がありません</td></tr>'}</table></div>`);
    return;
   }
-  const{from,to}=h2MonthRange(month);const list=await yieldData(from,to);
+  const{from,to}=h2MonthRange(month);
   if(tab==="平均"){
-   h2Set("h2YdBody",`<div class="card" style="overflow-x:auto"><table class="h2Tbl"><tr><th>原料 → 仕掛品</th><th>回数</th><th>推定を含む回数</th><th>出来高kg</th><th>廃棄kg</th><th>歩留まり率</th>${money?"<th>歩留まり原価</th>":""}</tr>${yieldAvg(list).map(o=>`<tr><td>${esc(o.item)} → ${esc(o.product)}</td><td>${o.n}</td><td>${o.est}</td><td>${kg2(o.y)}</td><td>${kg2(o.ws)}</td><td>${pct2(o.rate)}</td>${money?`<td>${o.cost==null?"未計算":`${hqKg(Math.round(o.cost*10)/10)}円/kg`}</td>`:""}</tr>`).join("")||'<tr><td colspan="6">確定した下処理がありません</td></tr>'}</table><div class="small">平均の歩留まり率は、月の合計（出来高÷使用原料kg）で出しています。「推定を含む回数」は、使用原料を量目で計算した回（量った重さを入れる前の記録）、または廃棄を自動計算した回の数です。</div></div>`);
+   const list=await yieldData(from,to);
+   h2Set("h2YdBody",yieldAvg(list).map(o=>{const s=y196Sum(list.filter(r=>r.item===o.item&&r.product===o.product).map(r=>({yield:r.yield,raw:r.used,min:r.min})));return `<div class="card" style="padding:10px 14px"><b style="font-size:18px">${esc(o.item)} → ${esc(o.product)}</b><div class="hqLotMeta"><div><span>歩留まり</span><b>${pct2(o.rate)}</b></div><div><span>人時生産性</span><b>${y196Num(s.kgph)}kg/人時</b></div><div><span>出来高</span><b>${kg2(o.y)}kg（${o.n}回）</b></div><div><span>廃棄</span><b>${kg2(o.ws)}kg</b></div>${money?`<div><span>歩留まり原価</span><b>${o.cost==null?"未計算":`${hqKg(Math.round(o.cost*10)/10)}円/kg`}</b></div>`:""}${o.est?`<div><span>推定を含む回数</span><b>${o.est}回</b></div>`:""}</div></div>`}).join("")||'<div class="notice">確定した下処理がありません。</div>');
    return;
   }
-  const days=[...new Set(list.map(r=>r.date))];
-  h2Set("h2YdBody",days.map(d=>`<div class="card" style="overflow-x:auto"><b>${esc(hqDateLabel(d))}</b><table class="h2Tbl"><tr><th>原料 → 仕掛品</th><th>使用原料</th><th>出来高kg</th><th>廃棄kg</th><th>不明ロス</th><th>歩留まり率</th>${money?"<th>単価</th><th>歩留まり原価</th>":""}<th>作業</th></tr>${list.filter(r=>r.date===d).map(r=>`<tr><td>${esc(r.item)} → ${esc(r.product)}</td><td>${esc(r.usedText)}${r.used?`（${kg2(r.used)}kg）`:""}${window.__h2.h2EstTag(r.used&&r.usedEst)}</td><td>${kg2(r.yield)}</td><td>${kg2(r.waste)}${window.__h2.h2EstTag(r.wasteEst)}</td><td class="${r.diff&&!r.wasteEst&&Math.abs(r.diff.rate)>=0.1?"h2Red":""}">${r.diff&&!r.wasteEst?pct2(r.diff.rate):"—"}</td><td>${pct2(r.rate)}${window.__h2.h2EstTag(r.rate!=null&&r.usedEst)}</td>${money?`<td>${r.price==null?"未計算":hqKg(r.price)}</td><td>${r.cost==null?"未計算":`${hqKg(Math.round(r.cost*10)/10)}円/kg`}</td>`:""}<td>${r.people}名 ${hm2(r.min)}</td></tr>`).join("")}</table></div>`).join("")||'<div class="notice">この月に確定した下処理はありません。</div>');
+  const[rows,std]=await Promise.all([y196Works(from,to),y196Standards()]);const sm=y196StdMap(std);
+  if(!rows.length)return h2Set("h2YdBody",'<div class="notice">この月の確定した下処理はありません。</div>');
+  if(tab==="日報"){
+   const days=[...new Set(rows.map(r=>r.date))].reverse();
+   h2Set("h2YdBody",days.map(d=>`<h2 style="margin:14px 0 6px">${esc(hqDateLabel(d))}</h2>`+rows.filter(r=>r.date===d).map(r=>{const s=sm.get(r.item),j=y196Judge(r,s);
+    return `<div class="card" style="padding:10px 14px;${j.low?"border:2px solid #dc2626":""}"><div class="itemHead"><b style="font-size:18px">${esc(r.item)} → ${esc(r.products)}</b>${j.low?'<span class="badge warn">標準を下回り</span>':""}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${y196Cell("歩留まり",r.rate==null?"—":y196Num(r.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),j.lowRate,"%")}${y196Cell("人時生産性",y196Num(r.kgph),s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),j.lowKgph,"kg")}</div>
+    <div class="small" style="margin-top:6px">出来高 ${kg2(r.yield)}kg ／ 使用原料 ${r.raw==null?"—":kg2(r.raw)+"kg"}${r.usedEst?"（推定）":""} ／ 廃棄 ${kg2(r.waste)}kg ／ ${r.people}人・${y196Num(r.min/60)}人時</div>
+    <button class="btn btn2" style="width:100%;margin-top:6px" ${btnAttr("hqWorkPage",[r.id])}>作業の記録を見る</button></div>`}).join("")).join(""));
+   return;
+  }
+  /* まとめ：重点品目を上に、品目ごとのカード */
+  const items=[...new Set([...rows.map(r=>r.item),...std.filter(s=>s.focus).map(s=>s.item_name)])].sort((a,b)=>(sm.get(b)?.focus?1:0)-(sm.get(a)?.focus?1:0)||a.localeCompare(b,"ja"));
+  const focus=items.filter(i=>sm.get(i)?.focus),rest=items.filter(i=>!sm.get(i)?.focus);
+  h2Set("h2YdBody",(focus.length?`<h2 style="margin:12px 0 6px">重点品目</h2>`+focus.map(i=>y196ItemCard(i,rows.filter(r=>r.item===i),sm.get(i),{detail:true})).join(""):"")+(rest.length?`<h2 style="margin:16px 0 6px">そのほかの品目</h2>`+rest.map(i=>y196ItemCard(i,rows.filter(r=>r.item===i),sm.get(i))).join(""):""));
  }catch(e){h2Set("h2YdBody",`<div class="err">${esc(h2Err(e))}</div>`)}
 }
+/* 標準の設定（本社社員・管理者は変更できる。ほかは見るだけ） */
+async function y196StdTab(month){
+ const[std,masters]=await Promise.all([y196Standards(),(window.__h2?.h2Masters?.(true)||Promise.resolve([])).catch(()=>[])]);const edit=h2CanBoss();
+ const names=[...new Set([...std.map(s=>s.item_name),...masters.filter(m=>m.active).map(m=>m.item_name)].filter(Boolean))].sort((a,b)=>{const fa=std.find(s=>s.item_name===a)?.focus?1:0,fb=std.find(s=>s.item_name===b)?.focus?1:0;return fb-fa||a.localeCompare(b,"ja")});
+ const row=n=>{const s=std.find(x=>x.item_name===n);return `<div class="card y196Std" data-item="${esc(n)}" style="padding:10px 14px;${s?.focus?"border:3px solid #0f766e":""}"><div class="itemHead"><b style="font-size:19px">${esc(n)}</b>${s?.updated_by_name?`<span class="small">${esc(s.updated_by_name)}</span>`:""}</div>
+  <div class="row" style="margin-top:6px"><div><label class="label">標準歩留まり（%）</label><input class="input y196Rate" inputmode="decimal" placeholder="未設定" value="${s?.standard_rate==null?"":esc(String(s.standard_rate))}" ${edit?"":"disabled"}></div><div><label class="label">標準の人時生産性（kg/人時）</label><input class="input y196Kgph" inputmode="decimal" placeholder="未設定" value="${s?.standard_kg_per_hour==null?"":esc(String(s.standard_kg_per_hour))}" ${edit?"":"disabled"}></div></div>
+  <label style="display:block;margin-top:6px"><input type="checkbox" class="y196Focus" ${s?.focus?"checked":""} ${edit?"":"disabled"}> 重点品目（まとめの上に大きく出す）</label>
+  ${edit?`<button class="btn hqBtnYield" style="width:100%;margin-top:8px" ${btnAttr("y196StdSave",[n,month])}>保存</button>`:""}</div>`};
+ h2Set("h2YdBody",`<div class="card"><b>品目ごとの標準</b><div class="small" style="margin-top:4px">原料の品目ごとに設定します（仕掛品が違っても同じ品目なら同じ標準）。人時生産性は「1人が1時間で作る出来高kg」です（例：60なら、2人で3時間＝6人時で360kg）。確定した下処理が標準を下回ると、本社社員・管理者のホームに知らせが出ます（直近7日分。「確認しました」で消えます）。空欄は未設定で、比べません。${edit?"":"変更は本社社員・管理者ができます。"}</div></div>${names.map(row).join("")||'<div class="notice">品目がありません。</div>'}`);
+}
+async function y196StdSave(item,month){
+ if(!h2CanBoss())return;const box=[...document.querySelectorAll(".y196Std")].find(el=>el.dataset.item===item);if(!box)return;
+ const val=sel=>{const t=String(box.querySelector(sel)?.value||"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));return t?Number(t):null};
+ const rate=val(".y196Rate"),kgph=val(".y196Kgph"),focus=!!box.querySelector(".y196Focus")?.checked;
+ if(rate!=null&&(!Number.isFinite(rate)||rate<=0||rate>100))return alert("標準歩留まりは0より大きく100以下で入れてください");
+ if(kgph!=null&&(!Number.isFinite(kgph)||kgph<=0))return alert("標準の人時生産性は0より大きい数で入れてください");
+ try{await r2("hq_yield_item_standard_save_v1199c196",{p_item_name:item,p_standard_rate:rate,p_kg_per_hour:kgph,p_focus:focus});return hqYieldPage(month,"標準")}catch(e){alert(h2Err(e))}
+}
+/* ホームの知らせ：直近7日の確定した下処理で、標準を下回ったもの（本社社員・管理者） */
+async function y196HomeAlert(){
+ if(!h2CanBoss()||!authProfile?.id)return"";
+ const to=hqToday(),from=hqAddDays(to,-7);const[std,rows,dis]=await Promise.all([y196Standards(),y196Works(from,to),sel2("hq_yield_alert_dismiss_v1199c196",`select=work_id&user_id=eq.${authProfile.id}&limit=5000`).catch(()=>[])]);
+ const sm=y196StdMap(std),gone=new Set(dis.map(d=>String(d.work_id)));
+ const low=rows.filter(r=>!gone.has(String(r.id))&&y196Judge(r,sm.get(r.item)).low).reverse();if(!low.length)return"";
+ const line=r=>{const s=sm.get(r.item),j=y196Judge(r,s);return `<div style="padding:4px 0;border-top:1px solid #fecaca">${esc(hqDateLabel(r.date))} <b>${esc(r.item)}</b>（${esc(r.products)}）${j.lowRate?` 歩留まり <b>${y196Num(r.rate*100)}%</b>（標準${s.standard_rate}%）`:""}${j.lowKgph?` 人時生産性 <b>${y196Num(r.kgph)}kg</b>（標準${s.standard_kg_per_hour}kg）`:""}</div>`};
+ return `<div class="card err" id="y196Alert"><b>標準を下回った下処理が ${low.length}件あります（直近7日）。</b><div class="small" style="margin-top:4px">${low.slice(0,6).map(line).join("")}${low.length>6?`<div>ほか ${low.length-6}件</div>`:""}</div><div class="row" style="margin-top:8px"><button class="btn hqBtnYield" ${btnAttr("hqYieldPage",["","日報"])}>歩留まり管理で見る</button><button class="btn btn2" ${btnAttr("y196Dismiss",[low.map(r=>r.id)])}>確認しました</button></div></div>`;
+}
+async function y196Dismiss(ids){try{await r2("hq_yield_alert_dismiss_v1199c196",{p_work_ids:ids});document.getElementById("y196Alert")?.remove()}catch(e){alert(h2Err(e))}}
 
 /* --- 本社の品質評価一覧 --- */
 async function qualityData(month){const{from,to}=h2MonthRange(month);return hqLots(`select=*&grade=not.is.null&hq_received_date=gte.${from}&hq_received_date=lte.${to}&order=hq_received_date.desc,confirmed_at.desc&limit=2000`)}
@@ -2425,6 +2551,7 @@ function h2ExcelOut(k,m){return excelOut(k,m)}
 function h2ExcelWaste(m){return excelOut("waste",m)}
 function h2ExcelYield(m){return excelOut("yield",m)}
 function h2ExcelQuality(m){return excelOut("quality",m)}
+Object.assign(window,{y196StdSave,y196Dismiss,y196HomeAlert});
 Object.assign(window,{h2QAddPhotos,h2QAddPhotosRun,hqWastePage,h2SaveRawLoss,h2CancelWaste,h2Dispose,hqPricePage,hqYieldPage,hqQualityPage,h2QPhotos,h2QCheck,h2QDismiss,hqExcelPage,h2ExcelOut,h2ExcelWaste,h2ExcelYield,h2ExcelQuality});
 })();
 
@@ -2495,7 +2622,7 @@ hqHome=async function(msg=""){
   b("hqBtnOperationsHub","hqOperationsHub","在庫操作","在庫入力・出庫・棚卸し"),
   b("hqBtnRecordsHub","hqRecordsHub","履歴・帳票・設定","履歴・集計・品目設定・ガイド"),
   boss?b("hqBtnPrepCheck","hqPrepCheckPage","下処理の確認",'入力の確認・確定<br><span id="h2PrepCount">…</span>'):"",
-  h2CanReport()?b("hqBtnYield","hqYieldPage","歩留まり管理","製造日報・平均・推移"):"",
+  h2CanReport()?b("hqBtnYield","hqYieldPage","歩留まり管理","歩留まり・人時生産性"):"",
   boss?b("hqBtnMaster","hqPrepMasterPage","下処理マスタ","仕掛品の登録・使用期限"):"",
   boss?b("hqBtnStaff","hqStaffPage","スタッフQR","登録・印刷・作業時間"):"",
   !boss&&h2CanReport()?b("hqBtnTime","hqWorkTimePage","作業時間","人ごと・作業ごとの時間"):""
@@ -2512,7 +2639,7 @@ hqHome=async function(msg=""){
    let dis=new Set();if(authProfile?.id&&q.length){try{(await sel2("hq_quality_dismiss_v1500",`select=lot_id&user_id=eq.${authProfile.id}&limit=5000`)).forEach(d=>dis.add(d.lot_id))}catch(e){}}
    const old=un.filter(w=>w.work_date<hqToday()).length,qn=q.filter(l=>!dis.has(l.id)).length;
    const c=document.getElementById("h2PrepCount");if(c)c.textContent=`作業中 ${live.length}件・未確定 ${un.length}件`;
-   const box=document.getElementById("h2HomeNotice");if(box&&currentScreen==="hqHome")box.innerHTML=(old?`<div class="card err" style="cursor:pointer" ${btnAttr("hqPrepCheckPage",[])}><b>前の日から未確定の下処理が ${old}件あります。</b>「下処理の確認」で確定してください。</div>`:"")+(qn?`<div class="card notice" style="cursor:pointer" ${btnAttr("hqQualityPage",["","need"])}><b>要確認・不良の品質評価が ${qn}件あります。</b>品質評価一覧で「確認しました」を押すと消えます。</div>`:"");
+   const yAlert=window.y196HomeAlert?await window.y196HomeAlert().catch(()=>""):"";const box=document.getElementById("h2HomeNotice");if(box&&currentScreen==="hqHome")box.innerHTML=yAlert+(old?`<div class="card err" style="cursor:pointer" ${btnAttr("hqPrepCheckPage",[])}><b>前の日から未確定の下処理が ${old}件あります。</b>「下処理の確認」で確定してください。</div>`:"")+(qn?`<div class="card notice" style="cursor:pointer" ${btnAttr("hqQualityPage",["","need"])}><b>要確認・不良の品質評価が ${qn}件あります。</b>品質評価一覧で「確認しました」を押すと消えます。</div>`:"");
   }catch(e){}
  }
 };
@@ -2575,7 +2702,7 @@ try{
   rawout:{title:"原料出し（原料のまま出荷）",where:"QR読み取り → ロットの画面",steps:["原料のQRを読みます。","「原料出し（原料のまま出荷）」に数量（ケース・大きい容器はkg）を入れて「出庫する」を押します。"],check:"このロットの履歴に「出庫 → 原料出し」が残ります。",caution:"在庫反映がオンになると、下処理への使用出庫はなくなり、出庫は原料出しだけになります。"},
   price:{title:"仕入れ価格表（本社）を見る",where:"本社ホーム →「仕入れ価格表」",steps:["品目ごとの週の市場価格（平均）が8週分並びます。この8週に市場価格が登録されている品目は、すべて出ます（契約産地の価格は入りません）。","価格がない週は、前の週の価格を使います（黄色の字で何週の価格か出ます）。"],check:"",caution:"価格の入力は石岡の「仕入れ価格表」の画面です。"},
   workDelete:{title:"試しに入力した作業を完全に削除する（本社社員・管理者）",where:"作業の画面 または 下処理の確認・確定の画面 →「この記録を完全に削除する」",steps:["「この記録を完全に削除する」を開き、「完全に削除する」を押します。","作業日・種類・原料が出るので、2回確認して削除します。"],check:"一覧と作業時間の集計から消えます。",caution:"元に戻せません。作業時間の記録も一緒に消えます。確定して在庫を減らしていた場合は、在庫と下処理ロスを元に戻してから消します。印刷した仕掛品ラベルは捨ててください。"},
-  yield:{title:"歩留まり管理（製造日報・平均・推移）",where:"本社ホーム →「歩留まり管理」",steps:["月を選びます。","「製造日報」で日ごとの下処理、「品目・仕掛品の平均」で月の平均、「年度の推移」で9月〜8月の月ごとの歩留まり率を見ます。"],check:"確定した下処理だけが入ります。",caution:"歩留まり率＝出来高÷使用原料kg。歩留まり原価＝単価×使用原料kg÷出来高。使用原料kgは、日報で量って入れた重さです。それより前の記録は量目で計算した「推定」と出ます。廃棄を量らない品目の廃棄は自動計算で「推定」と出ます。不明ロス（使用−出来高−廃棄）は、廃棄を量った回だけ出ます。"},
+  yield:{title:"歩留まり管理（歩留まり・人時生産性・標準）",where:"本社ホーム →「歩留まり管理」",steps:["月を選びます。","「まとめ」で原料の品目ごとに、月の歩留まりと人時生産性（1人1時間あたりの出来高kg）を標準と並べて見ます。重点品目は上に大きく出て、1回ごとの数字も出ます。","「日ごと」で1回ずつの下処理、「仕掛品別」で仕掛品ごとの平均、「推移」で9月〜8月の月ごとの歩留まりと人時生産性を見ます。","「標準の設定」で品目ごとに標準歩留まり（%）・標準の人時生産性（kg/人時）・重点品目を設定します（本社社員・管理者）。"],check:"確定した下処理だけが入ります。緑は標準どおり、赤は標準を下回った数字です。標準を下回った下処理は、本社社員・管理者のホームに直近7日分が知らせとして出ます（「確認しました」で消えます）。",caution:"歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時。使用原料kgが量目で計算した記録は「推定」です。"},
   usage:{title:"品目別使用数量を見る",where:"在庫管理 →「品目別使用数量」",steps:["月を選びます。","品目を押すと、日ごとの使用数量（前日の在庫＋入荷−その日の在庫）と、廃棄・原料のまま出荷の内訳が出ます。"],check:"",caution:"平均は在庫を入力した日（稼働日）で割っています。仕掛品は対象外です。"},
   take:{title:"棚卸しをする",where:"在庫管理 →「棚卸し」",steps:["棚卸しの日を選び「確認表を作る」を押します。","「確認表を印刷」で印刷し、実物を数えます。","数えた数を入れて「途中保存」。全部入れたら「確定する」を押します。","「結果を印刷」で差の入った結果を印刷します。"],check:"QRの原料はロットごとに「実数調整（棚卸し）」、原料・仕掛品はその日の在庫入力になります。",caution:"実数が空欄の行は変えません。"},
   quality:{title:"本社の品質評価一覧",where:"本社ホーム →「品質評価一覧」",steps:["月を選び、「要確認・不良」「確認待ち」で絞り込みます。","担当の仕入れ担当者は「確認済みにする」を押します（担当がいないときは管理者）。","管理者・本社社員は「確認しました」で自分のお知らせを消します。","写真を付け忘れたときや「写真が保存されていません」と出たときは、「写真を追加」から写真を撮るか選びます（管理者・本社社員・荷受け担当。1件5枚まで）。"],check:"「写真」を押すと、登録した写真が見られます。",caution:"要確認・不良は写真1枚以上が必須です。"},

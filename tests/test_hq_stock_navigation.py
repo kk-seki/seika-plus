@@ -179,6 +179,118 @@ class HqStockNavigation(unittest.TestCase):
         page.evaluate("()=>hqStockPage('', '在庫あり', '')")
         page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('該当するロットはありません')")
 
+    def test_c195_grouped_list_date_filter_and_count(self):
+        page = self.app()
+        page.evaluate("""()=>{const t=__T,b=t.hq_lots_v1400[0];
+          t.hq_lots_v1400.push({...b,id:'L7',qr_key:'K7',lot_no:'H-07',item_name:'キャベツ',hq_received_date:'2026-11-20',current_qty:2},
+            {...b,id:'L8',qr_key:'K8',lot_no:'H-08',item_name:'大根',unit:'kg',pack_weight:'',current_qty:300,received_qty:600,measured_count:2,hq_received_date:'2026-11-20'})}""")
+        page.evaluate("()=>hqStockPage('', '在庫あり', '')")
+        page.wait_for_selector('.hqGroup')
+        heads = page.locator('.hqGroup .itemHead > b').all_inner_texts()
+        self.assertEqual(heads, page.evaluate("h=>[...h].sort((a,b)=>a.localeCompare(b,'ja'))", heads))  # 品目の順
+        self.assertEqual(heads[:2], ['キャベツ', 'キャベツ大'])
+        cab = page.locator('.hqGroup', has_text='キャベツ').filter(has_not_text='キャベツ大').first
+        rows = cab.locator('.hqLotRow').all_inner_texts()
+        self.assertIn('H-07', rows[0])  # 入荷の古い順
+        txt = page.locator('#hqList').inner_text()
+        self.assertIn('入荷 2基・残り約1基', txt)
+        page.fill('#hqStockDate', '2026-11-20')
+        page.locator('#hqStockDate').dispatch_event('change')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.locator('.hqLotRow', has_text='H-08').click()
+        self.screen(page, 'hqLotPage')
+        page.wait_for_selector('.hqLotCard')
+        card = page.evaluate("()=>hqLotCard(__T.hq_lots_v1400.find(l=>l.id==='L8'),false)")
+        self.assertIn('<span>基数</span><b>入荷 2基・残り約1基</b>', card)
+        page.evaluate('goBack()')
+        self.screen(page, 'hqStockPage')
+        page.wait_for_function("()=>document.querySelector('#hqStockDate').value==='2026-11-20' && document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-11-20')")
+        self.screen(page, 'hqOutPage')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-01-01')")
+        page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('条件に合う在庫はありません')")
+
+    def test_c195_coop_on_receive_and_prep_check(self):
+        page = self.app('hq_worker')
+        page.evaluate("()=>{const t=__T.hq_lots_v1400;const i=t.findIndex(l=>l.id==='L3');t.unshift(...t.splice(i,1));t[0].supplier='みどり農園';t[0].cooperative_name='JAテスト';hqLotPage('K3')}")
+        page.wait_for_selector('#hqRecvCoop')
+        self.assertEqual(page.locator('#hqRecvCoop').input_value(), 'JAテスト')
+        self.assertIn('仕入先：みどり農園', page.locator('.hqReceive').inner_text())
+        page.fill('#hqRecvCoop', 'JA新しい')
+        page.evaluate("()=>{window.confirm=()=>true;window.__rpcs=[];const b=callRpc;callRpc=async(n,a)=>{__rpcs.push([n,a]);if(n==='hq_set_lot_coop_v1199c195'||n==='hq_receive_v1400')return {ok:true};return b(n,a)}}")
+        self.click(page, 'hqDoReceive')
+        page.wait_for_function("()=>__rpcs.some(r=>r[0]==='hq_receive_v1400')")
+        rpcs = page.evaluate("()=>__rpcs.map(r=>[r[0],r[1].p_coop||null])")
+        names = [r[0] for r in rpcs]
+        self.assertLess(names.index('hq_set_lot_coop_v1199c195'), names.index('hq_receive_v1400'))
+        self.assertIn(['hq_set_lot_coop_v1199c195', 'JA新しい'], rpcs)
+        page.evaluate("()=>{__T.hq_lots_v1400.find(l=>l.id==='L1').cooperative_name='JAみどり';hqPrepCheckPage('2020-01-01','2099-12-31','すべて')}")
+        self.screen(page, 'hqPrepCheckPage')
+        page.wait_for_function("()=>document.querySelector('#h2CkList').textContent.includes('単協 JAみどり')")
+        self.assertIn('仕入先 ', page.locator('#h2CkList').inner_text())
+
+    def test_c196_yield_page_standards_and_home_alert(self):
+        page = self.app('hq_worker')
+        page.evaluate("""()=>{const T=__T,d=ymdKey(new Date()),at=(h)=>new Date(Date.now()-h*3600e3).toISOString();authProfile={...(authProfile||{}),id:'U1'};
+          T.hq_works_v1500.push({id:'W6',kind:'下処理',status:'完了',confirm_status:'確定',work_date:d,raw_item_name:'白菜',product_name:'半割芯取り',outputs:[{name:'半割芯取り',yield_kg:50}],yield_kg:50,waste_kg:50,report_raw_kg:100,started_at:at(3)},
+            {id:'W7',kind:'下処理',status:'完了',confirm_status:'確定',work_date:d,raw_item_name:'キャベツ',product_name:'キンレイ 葉',outputs:[{name:'キンレイ 葉',yield_kg:120}],yield_kg:120,waste_kg:30,report_raw_kg:150,started_at:at(3)});
+          T.hq_work_members_v1500.push({id:'P8',work_id:'W6',staff_id:'S1',phase:'作業',start_at:at(3),end_at:at(1)},{id:'P9',work_id:'W7',staff_id:'S2',phase:'作業',start_at:at(3),end_at:at(1)});
+          T.hq_yield_item_standards_v1199c196=[{item_name:'白菜',standard_rate:70,standard_kg_per_hour:60,focus:true},{item_name:'キャベツ',standard_rate:70,standard_kg_per_hour:50,focus:true},{item_name:'長葱',standard_rate:60,standard_kg_per_hour:30,focus:true}];
+          T.hq_yield_alert_dismiss_v1199c196=[];window.__rpcs=[];const b=callRpc;callRpc=async(n,a)=>{__rpcs.push([n,a]);if(n.endsWith('_v1199c196'))return {ok:true};return b(n,a)}}""")
+        page.evaluate("()=>hqYieldPage('', 'まとめ')")
+        page.wait_for_function("()=>document.querySelector('#h2YdBody').textContent.includes('重点品目')")
+        body = page.locator('#h2YdBody').inner_text()
+        self.assertIn('白菜', body)
+        self.assertIn('長葱', body)  # 下処理がなくても重点品目は出る
+        hakusai = page.locator('#h2YdBody .card', has_text='白菜').first.inner_text()
+        self.assertIn('50.0', hakusai)   # 歩留まり 50%
+        self.assertIn('25.0', hakusai)   # 50kg ÷ 2人時
+        self.assertIn('下回り', hakusai)
+        cab = page.locator('#h2YdBody .card', has_text='キャベツ').first.inner_text()
+        self.assertNotIn('下回り', cab)  # 80%・60kg/人時は達成
+        page.evaluate("()=>hqYieldPage('', '日報')")
+        page.wait_for_function("()=>document.querySelector('#h2YdBody').textContent.includes('標準を下回り')")
+        for tab in ('推移', '平均'):
+            page.evaluate("t=>hqYieldPage('', t)", tab)
+            page.wait_for_function("()=>!document.querySelector('#h2YdBody').textContent.includes('読み込んでいます')")
+            self.assertEqual(page.locator('#h2YdBody .err').count(), 0, page.locator('#h2YdBody').inner_text())
+            self.assertIn('白菜', page.locator('#h2YdBody').inner_text())
+        page.evaluate("()=>hqYieldPage('', '標準')")
+        page.wait_for_selector('.y196Std[data-item="長葱"]')
+        box = page.locator('.y196Std[data-item="長葱"]')
+        box.locator('.y196Kgph').fill('35')
+        box.locator('button').click()
+        page.wait_for_function("()=>__rpcs.some(r=>r[0]==='hq_yield_item_standard_save_v1199c196')")
+        args = page.evaluate("()=>__rpcs.find(r=>r[0]==='hq_yield_item_standard_save_v1199c196')[1]")
+        self.assertEqual(args, {'p_item_name': '長葱', 'p_standard_rate': 60, 'p_kg_per_hour': 35, 'p_focus': True})
+        page.evaluate('hqHome()')
+        page.wait_for_selector('#y196Alert')
+        alert = page.locator('#y196Alert').inner_text()
+        self.assertIn('1件', alert)
+        self.assertIn('白菜', alert)
+        self.assertNotIn('キャベツ', alert)
+        page.locator('#y196Alert button', has_text='確認しました').click()
+        page.wait_for_function("()=>!document.getElementById('y196Alert')")
+        self.assertIn(['hq_yield_alert_dismiss_v1199c196', {'p_work_ids': ['W6']}], page.evaluate("()=>__rpcs"))
+
+    def test_c197_work_page_shows_results(self):
+        page = self.app('hq_worker')
+        page.evaluate("""()=>{const T=__T,d=ymdKey(new Date()),at=(h)=>new Date(Date.now()-h*3600e3).toISOString();
+          T.hq_works_v1500.push({id:'W8',kind:'下処理',status:'完了',confirm_status:'確定',c120_flow:true,review_status:'confirmed',work_date:d,raw_item_name:'長葱',product_name:'白身',outputs:[{name:'白身',yield_kg:40}],yield_kg:40,waste_kg:20,report_raw_kg:80,started_at:at(3),ended_at:at(1)});
+          T.hq_work_members_v1500.push({id:'P10',work_id:'W8',staff_id:'S1',staff_name:'佐藤 花子',phase:'作業',start_at:at(3),end_at:at(1)});
+          T.hq_work_materials_v1500.push({id:'M8',work_id:'W8',lot_id:'L1',lot_no:'H261025-01',item_name:'長葱',unit:'case',qty:8,pack_kg:10});
+          T.hq_lots_v1400.find(l=>l.id==='L1').cooperative_name='JAみどり';
+          T.hq_yield_item_standards_v1199c196=[{item_name:'長葱',standard_rate:60,standard_kg_per_hour:30,focus:true}];
+          hqWorkPage('W8')}""")
+        page.wait_for_selector('#c197Summary')
+        text = page.locator('#c197Summary').inner_text()
+        self.assertIn('50.0', text)     # 歩留まり 40÷80
+        self.assertIn('20.0', text)     # 40kg ÷ 2人時
+        self.assertIn('下回り', text)
+        self.assertIn('出来高', text)
+        self.assertIn('単協 JAみどり', text)
+
     def test_stage2_and_prep_home_unchanged(self):
         page = self.app('hq_worker')
         page.evaluate("()=>{__T.hq_settings_v1500[0].value=true; __h2.H2.s2=null;}")

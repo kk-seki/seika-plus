@@ -61,8 +61,21 @@ class SupplierFixSqlTests(unittest.TestCase):
             os.chmod(cls.tmp.name, 0o777)
         cls.addClassCleanup(cls.cleanup_postgres)
         cls.command(cls.runner + [str(BIN / 'initdb'), '-D', str(cls.data), '-A', 'trust', '-U', 'postgres'])
-        cls.port = '55472'
-        cls.command(cls.runner + [str(BIN / 'pg_ctl'), '-D', str(cls.data), '-l', str(cls.log), '-o', f'-p {cls.port} -h 127.0.0.1 -k {cls.tmp.name}', '-w', 'start'])
+        # 決まった番号が使用中のときは、空いている番号で最大5回やり直す（CIで別のものが番号を使っていることがある）
+        import socket
+        for attempt in range(5):
+            if attempt == 0:
+                cls.port = '55472'
+            else:
+                with socket.socket() as sock:
+                    sock.bind(('127.0.0.1', 0))
+                    cls.port = str(sock.getsockname()[1])
+            try:
+                cls.command(cls.runner + [str(BIN / 'pg_ctl'), '-D', str(cls.data), '-l', str(cls.log), '-o', f'-p {cls.port} -h 127.0.0.1 -k {cls.tmp.name}', '-w', 'start'])
+                break
+            except AssertionError:
+                if attempt == 4:
+                    raise
         cls.base = [str(BIN / 'psql'), '-h', '127.0.0.1', '-p', cls.port, '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-X']
         cls.psql(SCHEMA)
         cls.psql(SQL)
