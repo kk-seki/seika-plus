@@ -104,8 +104,8 @@ Deno.serve(async (req) => {
       }
       const t1 = addDays(today, 1), t3 = addDays(today, 3), w = addDays(today, -7), d3 = addDays(today, -3)
       const plan: Record<string, Promise<unknown>[]> = {
-        admin: [data('plan_vs_actual', w, today), data('plan', t1, t3), data('stock'), data('waste', w, today), data('quality', d3, today), data('gap')],
-        buyer: [data('plan', t1, t3), data('stock'), data('prices', w, today), data('quality', d3, today), data('gap')],
+        admin: [data('plan_vs_actual', w, today), data('plan', t1, t3), data('stock'), data('waste', w, today), data('quality', d3, today)],
+        buyer: [data('plan', t1, t3), data('stock'), data('prices', w, today), data('quality', d3, today)],
         sales: [data('plan', t1, t3), data('plan_vs_actual', w, today), data('actual', addDays(today, -1), today)],
         worker: [data('plan', t1, addDays(today, 2)), data('stock'), data('trimming', w, today), data('quality', d3, today)],
       }
@@ -118,6 +118,7 @@ Deno.serve(async (req) => {
 ・その役割の人が今日すぐ動けること（足りない・余る・期限が近い・差が大きいなど）を先に書く。
 ・データにないことは書かない。推測で数字を作らない。データが空なら「該当するデータはありません」と書く。
 ・予定と確定：確定は産地報告書の数のこと（「実績」とは書かず「確定」と書く）。plan_vs_actual の status が「キャンセル（産地報告書にない）」の行は、未入力ではなくキャンセルとして書く。埼玉・深谷（社内）は産地報告書に入らないので、予定と確定の比べには出さない。別便（産地報告書に入れないで出荷している客先×品目。例：フジフーズのじゃが芋）も比べに出ない。予定にあって確定にないものを、別便かもしれないのに決めつけてキャンセルと強く書かない。
+・GAP（認証）のことは書かない。
 ・難しい言葉を使わない。前置きや締めの言葉は書かない。**などの記号（マークダウン）は使わない。`,
         messages: [{ role: 'user', content: JSON.stringify(facts) }],
       }, usage)

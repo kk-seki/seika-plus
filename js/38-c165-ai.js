@@ -42,9 +42,11 @@ async function c165LoadSummary(force=false){
  }catch(e){Object.assign(sum,{loading:false,error:msgOf(e),body:""})}
  c165RenderSummary();
 }
+/* c202：まとめに GAP（認証）の行は出さない（前に作ったまとめにも効くように、表示のときに外す） */
+function c202NoGap(t){const a=String(t||"").split("\n");const b=a.filter(l=>!/GAP|ＧＡＰ|認証/i.test(l));return b.some(l=>l.trim())?b.join("\n"):(a.some(l=>l.trim())?"・該当するデータはありません":"")}
 function c165SummaryHtml(){
  const head=`<div class="c165Head"><b>AI 今日のまとめ</b><span class="small">（${esc(ROLE_LABEL[db?.role]||"")}向け）</span></div>`;
- const body=sum.loading?'<div class="small">AIがまとめています…</div>':sum.error?`<div class="small">${esc(sum.error)}</div>`:`<div class="c165Body">${lines(sum.body)}</div>`;
+ const body=sum.loading?'<div class="small">AIがまとめています…</div>':sum.error?`<div class="small">${esc(sum.error)}</div>`:`<div class="c165Body">${lines(c202NoGap(sum.body))}</div>`;
  const at=sum.at&&!sum.loading?`<div class="small" style="margin-top:4px">${esc(c167Time(sum.at))}に作成・AIの文なので、大事な数字は画面で確かめてください</div>`:"";
  return `${head}${body}${at}<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn blue" style="flex:1" ${seikaEventAttrs("click","c165AskPage",[])}>AIに聞く</button>${db?.role==="admin"&&!sum.loading?`<button class="btn btn2" ${seikaEventAttrs("click","c165RefreshSummary",[])}>作り直す</button>`:""}</div>`;
 }

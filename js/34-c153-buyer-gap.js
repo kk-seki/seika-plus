@@ -116,7 +116,7 @@ function c153Text(g,date){
    lines.push("　"+show.map(i=>`${i.item} ${fmt(i.plan)}→${fmt(i.actual)}（${pctOf(i.plan,i.actual)}）`).join("／")+(ch.length>show.length?`／ほか${ch.length-show.length}品目`:""));
   }
  }
- lines.push("","※社外は産地報告書、埼玉・深谷は出荷日の出庫で比べています。本社は積み込み表に入らないので比べていません。");
+ /* c202：共有する文の最後の注意書き（比べ方の説明）は入れない */
  return lines.join("\n");
 }
 
