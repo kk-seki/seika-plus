@@ -1,5 +1,5 @@
 """c191：本番のSQLの実行記録。アプリが必要とする番号に記録が無ければ、管理者のホームに知らせる。"""
-import functools, threading, unittest
+import functools, re, threading, unittest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -52,16 +52,17 @@ class C191Tests(unittest.TestCase):
         page = self.open_app("admin")
         got = page.evaluate("""async()=>{const base=callRpc;let calls=0;callRpc=async(n,a)=>{if(n==='seika_sql_applied_list'){calls++;return Array.from({length:85},(_,i)=>({no:String(i+1).padStart(3,'0')}))}return base(n,a)};
           c191Missing=null;const m1=await c191Check();const m2=await c191Check();callRpc=base;return {m1,m2,calls,html:c191Html(m1)}}""")
-        self.assertEqual(got["m1"], ["086", "087"])
+        latest = int(re.search(r'SEIKA_SQL_LATEST="(\d{3})"', (ROOT / 'js/43-c191-sql-check.js').read_text(encoding='utf-8')).group(1))
+        self.assertEqual(got["m1"], [f"{i:03d}" for i in range(86, latest + 1)])
         self.assertEqual(got["calls"], 1)
-        self.assertIn("まだ本番で実行していないSQLがあります（2件）", got["html"])
+        self.assertIn(f"まだ本番で実行していないSQLがあります（{latest - 85}件）", got["html"])
         self.assertIn("086・087", got["html"])
         self.assertEqual(page.evaluate("()=>c191Html([])"), "")
         # 平田以外の管理者（サーバーが hidden を返す）・読めないときは何も出さない
         for ret in ("{ok:false,hidden:true}", "(()=>{throw new Error('x')})()"):
             none = page.evaluate("async()=>{const base=callRpc;callRpc=async(n,a)=>{if(n==='seika_sql_applied_list')return %s;return base(n,a)};c191Missing=null;const m=await c191Check();callRpc=base;return m}" % ret)
             self.assertEqual(none, [])
-        ok = page.evaluate("()=>c191MissingFrom(Array.from({length:87},(_,i)=>String(i+1).padStart(3,'0')))")
+        ok = page.evaluate("()=>c191MissingFrom(Array.from({length:Number(SEIKA_SQL_LATEST)},(_,i)=>String(i+1).padStart(3,'0')))")
         self.assertEqual(ok, [])
         # 管理者のホームのお知らせ（c69AdminNotice）に入っている
         src = (ROOT / 'js/10-c69-honsha-management.js').read_text(encoding='utf-8')

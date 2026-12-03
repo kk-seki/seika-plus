@@ -179,6 +179,57 @@ class HqStockNavigation(unittest.TestCase):
         page.evaluate("()=>hqStockPage('', '在庫あり', '')")
         page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('該当するロットはありません')")
 
+    def test_c195_grouped_list_date_filter_and_count(self):
+        page = self.app()
+        page.evaluate("""()=>{const t=__T,b=t.hq_lots_v1400[0];
+          t.hq_lots_v1400.push({...b,id:'L7',qr_key:'K7',lot_no:'H-07',item_name:'キャベツ',hq_received_date:'2026-11-20',current_qty:2},
+            {...b,id:'L8',qr_key:'K8',lot_no:'H-08',item_name:'大根',unit:'kg',pack_weight:'',current_qty:300,received_qty:600,measured_count:2,hq_received_date:'2026-11-20'})}""")
+        page.evaluate("()=>hqStockPage('', '在庫あり', '')")
+        page.wait_for_selector('.hqGroup')
+        heads = page.locator('.hqGroup .itemHead > b').all_inner_texts()
+        self.assertEqual(heads, page.evaluate("h=>[...h].sort((a,b)=>a.localeCompare(b,'ja'))", heads))  # 品目の順
+        self.assertEqual(heads[:2], ['キャベツ', 'キャベツ大'])
+        cab = page.locator('.hqGroup', has_text='キャベツ').filter(has_not_text='キャベツ大').first
+        rows = cab.locator('.hqLotRow').all_inner_texts()
+        self.assertIn('H-07', rows[0])  # 入荷の古い順
+        txt = page.locator('#hqList').inner_text()
+        self.assertIn('入荷 2基・残り約1基', txt)
+        page.fill('#hqStockDate', '2026-11-20')
+        page.locator('#hqStockDate').dispatch_event('change')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.locator('.hqLotRow', has_text='H-08').click()
+        self.screen(page, 'hqLotPage')
+        page.wait_for_selector('.hqLotCard')
+        card = page.evaluate("()=>hqLotCard(__T.hq_lots_v1400.find(l=>l.id==='L8'),false)")
+        self.assertIn('<span>基数</span><b>入荷 2基・残り約1基</b>', card)
+        page.evaluate('goBack()')
+        self.screen(page, 'hqStockPage')
+        page.wait_for_function("()=>document.querySelector('#hqStockDate').value==='2026-11-20' && document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-11-20')")
+        self.screen(page, 'hqOutPage')
+        page.wait_for_function("()=>document.querySelectorAll('.hqLotRow').length===2")
+        page.evaluate("()=>hqOutPage('', '2026-01-01')")
+        page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('条件に合う在庫はありません')")
+
+    def test_c195_coop_on_receive_and_prep_check(self):
+        page = self.app('hq_worker')
+        page.evaluate("()=>{const t=__T.hq_lots_v1400;const i=t.findIndex(l=>l.id==='L3');t.unshift(...t.splice(i,1));t[0].supplier='みどり農園';t[0].cooperative_name='JAテスト';hqLotPage('K3')}")
+        page.wait_for_selector('#hqRecvCoop')
+        self.assertEqual(page.locator('#hqRecvCoop').input_value(), 'JAテスト')
+        self.assertIn('仕入先：みどり農園', page.locator('.hqReceive').inner_text())
+        page.fill('#hqRecvCoop', 'JA新しい')
+        page.evaluate("()=>{window.confirm=()=>true;window.__rpcs=[];const b=callRpc;callRpc=async(n,a)=>{__rpcs.push([n,a]);if(n==='hq_set_lot_coop_v1199c195'||n==='hq_receive_v1400')return {ok:true};return b(n,a)}}")
+        self.click(page, 'hqDoReceive')
+        page.wait_for_function("()=>__rpcs.some(r=>r[0]==='hq_receive_v1400')")
+        rpcs = page.evaluate("()=>__rpcs.map(r=>[r[0],r[1].p_coop||null])")
+        names = [r[0] for r in rpcs]
+        self.assertLess(names.index('hq_set_lot_coop_v1199c195'), names.index('hq_receive_v1400'))
+        self.assertIn(['hq_set_lot_coop_v1199c195', 'JA新しい'], rpcs)
+        page.evaluate("()=>{__T.hq_lots_v1400.find(l=>l.id==='L1').cooperative_name='JAみどり';hqPrepCheckPage('2020-01-01','2099-12-31','すべて')}")
+        self.screen(page, 'hqPrepCheckPage')
+        page.wait_for_function("()=>document.querySelector('#h2CkList').textContent.includes('単協 JAみどり')")
+        self.assertIn('仕入先 ', page.locator('#h2CkList').inner_text())
+
     def test_stage2_and_prep_home_unchanged(self):
         page = self.app('hq_worker')
         page.evaluate("()=>{__T.hq_settings_v1500[0].value=true; __h2.H2.s2=null;}")
