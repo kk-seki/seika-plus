@@ -211,6 +211,25 @@ class HqStockNavigation(unittest.TestCase):
         page.evaluate("()=>hqOutPage('', '2026-01-01')")
         page.wait_for_function("()=>document.querySelector('#hqList').textContent.includes('条件に合う在庫はありません')")
 
+    def test_c195_coop_on_receive_and_prep_check(self):
+        page = self.app('hq_worker')
+        page.evaluate("()=>{const t=__T.hq_lots_v1400;const i=t.findIndex(l=>l.id==='L3');t.unshift(...t.splice(i,1));t[0].supplier='みどり農園';t[0].cooperative_name='JAテスト';hqLotPage('K3')}")
+        page.wait_for_selector('#hqRecvCoop')
+        self.assertEqual(page.locator('#hqRecvCoop').input_value(), 'JAテスト')
+        self.assertIn('仕入先：みどり農園', page.locator('.hqReceive').inner_text())
+        page.fill('#hqRecvCoop', 'JA新しい')
+        page.evaluate("()=>{window.confirm=()=>true;window.__rpcs=[];const b=callRpc;callRpc=async(n,a)=>{__rpcs.push([n,a]);if(n==='hq_set_lot_coop_v1199c195'||n==='hq_receive_v1400')return {ok:true};return b(n,a)}}")
+        self.click(page, 'hqDoReceive')
+        page.wait_for_function("()=>__rpcs.some(r=>r[0]==='hq_receive_v1400')")
+        rpcs = page.evaluate("()=>__rpcs.map(r=>[r[0],r[1].p_coop||null])")
+        names = [r[0] for r in rpcs]
+        self.assertLess(names.index('hq_set_lot_coop_v1199c195'), names.index('hq_receive_v1400'))
+        self.assertIn(['hq_set_lot_coop_v1199c195', 'JA新しい'], rpcs)
+        page.evaluate("()=>{__T.hq_lots_v1400.find(l=>l.id==='L1').cooperative_name='JAみどり';hqPrepCheckPage('2020-01-01','2099-12-31','すべて')}")
+        self.screen(page, 'hqPrepCheckPage')
+        page.wait_for_function("()=>document.querySelector('#h2CkList').textContent.includes('単協 JAみどり')")
+        self.assertIn('仕入先 ', page.locator('#h2CkList').inner_text())
+
     def test_stage2_and_prep_home_unchanged(self):
         page = self.app('hq_worker')
         page.evaluate("()=>{__T.hq_settings_v1500[0].value=true; __h2.H2.s2=null;}")
