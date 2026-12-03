@@ -4216,14 +4216,14 @@ ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.lengt
   const last=JSON.parse(localStorage.getItem(CHECK_KEY+'_result')||'null');
   if(last&&last.total&&localStorage.getItem(CHECK_KEY)===jstDay())bar.missing={total:last.total,text:last.parts.join('・')};
  }catch(e){}
- const baseHome=home;
- home=function(...args){
+ const baseHome=seikaLayerCurrent("home");
+ seikaLayer("home","03-inventory:baseHome",function(...args){
   const r=baseHome.apply(this,args);
   renderBar();
   setTimeout(()=>c22CheckHistory(false).catch(e=>logError('点検失敗',e)),4000);
   return r;
- };
- window.home=home;
+ });
+ 
 })();
 
 window.APP_VERSION='v1.199';document.title='SEIKA＋ v1.199 現場運用';
@@ -6403,8 +6403,8 @@ window.qrSelect=qrSelect;
   }catch(e){return html}
  };
  window.v1143TodayTaskHtml=v1143TodayTaskHtml;
- const v1420HomeBase=home;
- home=function(...a){
+ const v1420HomeBase=seikaLayerCurrent("home");
+ seikaLayer("home","03-inventory:v1420HomeBase",function(...a){
   const r=v1420HomeBase.apply(this,a);
   try{
    const c=JSON.parse(sessionStorage.getItem(key())||"null"),box=document.getElementById("v1143QualityTask");
@@ -6414,8 +6414,8 @@ window.qrSelect=qrSelect;
    }
   }catch(e){}
   return r;
- };
- window.home=home;
+ });
+ 
 })();
 
 

@@ -41,6 +41,10 @@ for(const {f,src} of files){
    if(p&&(p.type==='Property'&&p.key===n&&!p.computed&&!p.shorthand))return;
    if(p&&p.type==='FunctionDeclaration'&&p.id===n)return;
    (reads[n.name]=reads[n.name]||[]).push({f,pos:n.start,seq:seq++});(loadReads[f]=loadReads[f]||[]).push({name:n.name,pos:n.start})},
+  /* c199：層の登録 seikaLayer("f","id",function…) と seikaLayerCurrent("f") も、f の定義・読み取りとして数える（前の f=function… と同じあつかい） */
+  CallExpression(n,st,anc){if(!loadTime(anc))return;const c=n.callee;if(c.type!=='Identifier'||!['seikaLayer','seikaLayerCurrent'].includes(c.name))return;const a=n.arguments[0];if(!a||a.type!=='Literal'||typeof a.value!=='string')return;const name=a.value;
+   (reads[name]=reads[name]||[]).push({f,pos:n.start,seq:seq++});(loadReads[f]=loadReads[f]||[]).push({name,pos:n.start});
+   const fn=c.name==='seikaLayer'?n.arguments[2]:null;if(fn&&/Function/.test(fn.type)){const r=refs[name]=refs[name]||new Set;for(const x of bodyRefs(fn))r.add(x)}},
   MemberExpression(n,st,anc){if(!loadTime(anc))return;if(n.object.type==='Identifier'&&n.object.name==='window'&&!n.computed){const p=anc[anc.length-2];if(p&&p.type==='AssignmentExpression'&&p.left===n)return;(reads[n.property.name]=reads[n.property.name]||[]).push({f,pos:n.start,seq:seq++})}}
  });
 }

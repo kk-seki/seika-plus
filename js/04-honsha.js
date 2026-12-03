@@ -632,16 +632,16 @@ function hqEnsureIshiokaTop(){
  }catch(e){}
 }
 (()=>{const app=document.getElementById("app");if(!app||window.hqTopObserver)return;window.hqTopObserver=new MutationObserver(()=>{if(currentScreen==="home"&&!document.getElementById("hqIshiokaFoot"))hqEnsureIshiokaTop()});window.hqTopObserver.observe(app,{childList:true,subtree:true})})();
-const hqHomeBase=home;
-home=function(...a){
+const hqHomeBase=seikaLayerCurrent("home");
+seikaLayer("home","04-honsha:hqHomeBase",function(...a){
  if(!db?.user)return hqHomeBase.apply(this,a);
  if(hqSite()==="honsha")return hqHome();
  if(hqIsHqRole())return hqIshiokaView();
  const r=hqHomeBase.apply(this,a);
  hqEnsureIshiokaTop();
  return r;
-};
-window.home=home;
+});
+
 const hqGoBackBase=goBack;
 goBack=function(...a){
  if(currentScreen==="hqScanPage")return hqStopReader().finally(()=>window.hqReceiveHub());

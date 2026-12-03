@@ -94,6 +94,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrHome\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c199_home_layers(self):
+        """c199：home も1回だけ定義し、14個の上書きを層として登録（読み込み順）。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('home')")
+        self.assertEqual(len(ids), 14)
+        self.assertEqual(ids[0], "02-core:v195HomeCore")
+        self.assertEqual(ids[-1], "04-honsha:hqHomeBase")
+        self.assertTrue(page.evaluate("()=>typeof seikaBase_home==='function'&&window.home===home"))
+        page.evaluate("()=>home()")
+        page.wait_for_timeout(500)
+        self.assertEqual(page.evaluate("()=>currentScreen"), "home")
+        self.assertGreater(page.evaluate("()=>document.querySelectorAll('button').length"), 3)
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?home\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
