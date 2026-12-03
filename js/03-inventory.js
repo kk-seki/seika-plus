@@ -2276,13 +2276,13 @@ window.v201Apply=v201Apply;
 function v201Schedule(){if(v201Timer)clearTimeout(v201Timer);v201Timer=setTimeout(()=>{v201Timer=null;v201Apply()},60)}
 function v201Watch(){if(v201Observer)return;try{v201Observer=new MutationObserver(()=>{if(!v201Busy)v201Schedule()});
  v201Observer.observe(document.body,{childList:true,subtree:true,characterData:true})}catch(e){}}
-const v201ShellBase=pageShell;
-pageShell=function(title,sub,body,opts={}){const r=v201ShellBase(title,sub,body,opts);
+const v201ShellBase=seikaLayerCurrent("pageShell");
+seikaLayer("pageShell","03-inventory:v201ShellBase",function(title,sub,body,opts={}){const r=v201ShellBase(title,sub,body,opts);
  if(opts&&opts.login){const select=document.getElementById("loginUser");if(select)select.onchange=function(){const s=this.value;
   if(V201_USER_LANGS[s]){v201Apply();return}login();const rep=document.getElementById("loginUser");if(rep)rep.value=s}}
  if(v201Lang()){v201RubyBar();v201Apply();v201Watch()}else{document.querySelector(".v201RubyBar")?.remove()}
- return r};
-window.pageShell=pageShell;
+ return r});
+
 function v201RubyBar(){if(!v201Lang())return;const head=document.querySelector(".topBtns")||document.querySelector(".head");
  if(!head)return;let bar=document.querySelector(".v201RubyBar");if(!bar){bar=document.createElement("button");
   bar.type="button";bar.className="v201RubyBar headAction";bar.setAttribute("data-seika-click-action","v201ToggleRuby");
@@ -2357,14 +2357,14 @@ v138TranslateScreen=function(){v202TranslateScreen()};
 v138RestoreLanguage=function(){document.documentElement.lang=v202Lang()||"ja"};
 v138LanguageSwitchHtml=function(){return""};
 v138SetLanguage=function(){};
-const v202ShellBase=pageShell;
-pageShell=function(title,sub,body,opts={}){const r=v202ShellBase(title,sub,body,opts);
+const v202ShellBase=seikaLayerCurrent("pageShell");
+seikaLayer("pageShell","03-inventory:v202ShellBase",function(title,sub,body,opts={}){const r=v202ShellBase(title,sub,body,opts);
  document.querySelector(".v201RubyBar")?.remove();
  if(opts&&opts.login){const select=document.getElementById("loginUser");
   if(select)select.onchange=function(){const s=this.value;login();
    const rep=document.getElementById("loginUser");if(rep)rep.value=s;v202TranslateScreen()}}
- v202TranslateScreen();v202Watch();return r};
-window.pageShell=pageShell;
+ v202TranslateScreen();v202Watch();return r});
+
 const v202QrSaveLotBase=qrSaveLot;
 qrSaveLot=async function(){if(v202Dict()){
   const checks=[["qrReceivedDate","入庫日を入力してください。"],["qrItemName","品目を選択してください。"],
@@ -2999,17 +2999,17 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
 
  /* 同じ画面を描き直すときはスクロール位置を戻す（画面が飛ぶのを防ぐ） */
  if(typeof pageShell==="function"){
-   const base=pageShell;
+   const base=seikaLayerCurrent("pageShell");
    let last="";
-   pageShell=function(title,sub,body,opts={}){
+   seikaLayer("pageShell","03-inventory:base",function(title,sub,body,opts={}){
      const same=(last===String(title));
      const y=same?(window.scrollY||0):0;
      const r=base(title,sub,body,opts);
      last=String(title);
      if(same&&y>0){try{window.scrollTo(0,y)}catch(e){}}
      return r;
-   };
-   window.pageShell=pageShell;
+   });
+   
  }
 })();
 
@@ -3533,9 +3533,9 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   const lang=v1214UserLang();
   if(lang){const label=v1214JaOn()?V1214_NAME[lang]:"日本語";
    const b=v1214Button("v1214ToggleLang",label,"v1214Lang");bar.insertAdjacentElement("afterbegin",b)}}
- const v1214ShellBase=pageShell;
- pageShell=function(title,sub,body,opts={}){const r=v1214ShellBase(title,sub,body,opts);try{v1214Decorate()}catch(e){}return r};
- window.pageShell=pageShell;
+ const v1214ShellBase=seikaLayerCurrent("pageShell");
+ seikaLayer("pageShell","03-inventory:v1214ShellBase",function(title,sub,body,opts={}){const r=v1214ShellBase(title,sub,body,opts);try{v1214Decorate()}catch(e){}return r});
+ 
  try{const st=document.createElement("style");
   st.textContent=".v1214Lang{background:#fff7e6 !important;color:#8a4b00 !important;border:1px solid #f0b75e !important;font-weight:700}"+
    ":root[data-theme=\"dark\"] .v1214Lang{background:#3a2a10 !important;color:#ffd08a !important}";
@@ -3669,13 +3669,13 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
  window.weeklyData=weeklyData;
 
  /* 画面ごとのクラス付け・ホームボタン名 */
- const v1215ShellBase=pageShell;
- pageShell=function(title,sub,body,opts={}){const r=v1215ShellBase(title,sub,body,opts);
+ const v1215ShellBase=seikaLayerCurrent("pageShell");
+ seikaLayer("pageShell","03-inventory:v1215ShellBase",function(title,sub,body,opts={}){const r=v1215ShellBase(title,sub,body,opts);
   try{document.querySelector(".appShell")?.classList.toggle("v1215Inv",title==="在庫入力");
    const hb=document.querySelector('.topBtns [data-seika-click-action="v1214GoHome"]');
    if(hb)hb.textContent=v1215IsQrScreen(currentScreen)?(typeof v202T==="function"?v202T("QRホーム"):"QRホーム"):(typeof v202T==="function"?v202T("ホーム"):"ホーム")}catch(e){}
-  return r};
- window.pageShell=pageShell;
+  return r});
+ 
 
  try{if(typeof V198_GUIDE_SECTIONS!=="undefined"&&V198_GUIDE_SECTIONS.v1214Nav){
   V198_GUIDE_SECTIONS.v1214Nav.steps.splice(1,0,"QR入庫・出庫・品質評価などQR関連の画面では「QRホーム」になり、QR在庫管理の画面へ戻ります。");
@@ -3811,8 +3811,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
    }
    return out;
  }
- const shell=pageShell;
- pageShell=function(...a){
+ const shell=seikaLayerCurrent("pageShell");
+ seikaLayer("pageShell","03-inventory:shell",function(...a){
    const r=shell.apply(this,a);
    setTimeout(()=>{try{
      if(!canQrOperate()||document.getElementById("v1218CandLink"))return;
@@ -3824,8 +3824,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
         <button type="button" class="btn btn2" style="padding:6px 12px;margin-left:4px" ${seikaEventAttrs("click","v1208CandidatePage",["supplier",""])}>候補を編集</button></div>`);
    }catch(e){}},0);
    return r;
- };
- window.pageShell=pageShell;
+ });
+ 
 
 
 /* v1.199-c19 月末棚卸しの状態保護・棚卸し履歴・3か月経過分の削除 */
