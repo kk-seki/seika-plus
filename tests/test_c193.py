@@ -130,6 +130,23 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?accountMenu\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c201_page_shell_layers(self):
+        """c201：pageShell も1回だけ定義し、11個の上書きを層として登録（読み込み順）。画面の枠が出る。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('pageShell')")
+        self.assertEqual(len(ids), 11)
+        self.assertEqual(ids[0], "02-core:v161PageShellCore")
+        self.assertEqual(ids[-1], "03-inventory:shell")
+        self.assertTrue(page.evaluate("()=>typeof seikaBase_pageShell==='function'&&window.pageShell===pageShell"))
+        page.evaluate("()=>pageShell('テスト画面','説明','<p id=\"c201Body\">本文</p>')")
+        page.wait_for_selector('#c201Body')
+        self.assertIn('テスト画面', page.locator('body').inner_text())
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?pageShell\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

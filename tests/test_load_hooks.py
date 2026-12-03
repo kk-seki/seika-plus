@@ -45,6 +45,8 @@ async function run(){
   }
  };
  context.window=context;
+ /* c201：層のしくみ（seikaLayer）の代わり。前の書き方（f=function…）と同じく、いまの f を返し、新しい f に置き換える */
+ context.seikaLayerCurrent=n=>{const f=context[n];return function(...a){return f.apply(this,a)}};context.seikaLayer=(n,id,fn)=>{context[n]=fn;return fn};
  if(input.mode==='capture-error')Object.defineProperty(context.db,'qrSupplierHidden',{get(){throw new Error('capture-error')}});
  vm.createContext(context);vm.runInContext(input.source,context);
  const alias=context.loadCloud===context.window.loadCloud;
