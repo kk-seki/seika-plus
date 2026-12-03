@@ -1453,11 +1453,32 @@ async function h2C171SwapSave(){
  finally{H2.busy=false}
 }
 function h2C137OnBreak(mem){const open=new Set(mem.filter(m=>!m.end_at).map(m=>m.staff_id));return [...new Set(mem.filter(m=>m.end_reason==='休憩'&&!open.has(m.staff_id)).map(m=>m.staff_name))]}
+/* c197：下処理の結果のまとめ（作業終了後の画面の上に出す。見るだけ） */
+async function h2C197SummaryHtml(w,mem,mats){
+ const{h2UsedKg,h2Yield}=X;
+ try{
+  await window.hqAddLotParty?.(mats);
+  const u=h2UsedKg(mats),raw=Number(w.report_raw_kg)>0?Number(w.report_raw_kg):(u.unknown?null:u.kg),y=Number(w.yield_kg),rate=h2Yield(w,mats);
+  const work=mem.filter(m=>m.phase==="作業"),min=work.reduce((s,m)=>s+mins2(m.start_at,m.end_at),0),people=new Set(work.map(m=>m.staff_id)).size,kgph=min>0&&y>0?y/(min/60):null;
+  let st=null;try{st=(await sel2("hq_yield_item_standards_v1199c196",`select=*&item_name=eq.${encodeURIComponent(w.raw_item_name||"")}`))[0]||null}catch(e){}
+  const lowR=st?.standard_rate!=null&&rate!=null?rate*100<Number(st.standard_rate)-1e-9:null,lowK=st?.standard_kg_per_hour!=null&&kgph!=null?kgph<Number(st.standard_kg_per_hour)-1e-9:null;
+  const n1=v=>v==null||!Number.isFinite(v)?"—":(Math.round(v*10)/10).toFixed(1);
+  const box=(label,val,unit,std,low)=>`<div style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;line-height:1.2;color:${low===true?"#b91c1c":low===false?"#15803d":"#334155"}">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`;
+  const parts=X.h2OutputParts(w);
+  return `<div class="card" id="c197Summary"><b style="font-size:19px">結果（日報の数字）</b>${w.yield_kg==null?'<div class="notice" style="margin-top:6px">まだ出来高が入っていません。</div>':""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${box("歩留まり",rate==null?"—":n1(rate*100),"%",st?.standard_rate??null,lowR)}${box("1人1時間で作った量",n1(kgph),"kg",st?.standard_kg_per_hour??null,lowK)}</div>
+  <div class="hqLotMeta"><div><span>出来高</span><b>${kg2(w.yield_kg)}kg</b></div><div><span>使用原料</span><b>${raw==null?"—":kg2(raw)+"kg"}${u.est&&!(Number(w.report_raw_kg)>0)?"（推定）":""}</b></div><div><span>廃棄</span><b>${kg2(w.waste_kg)}kg</b></div><div><span>作業</span><b>${people}人・${n1(min/60)}人時</b></div></div>
+  ${parts.length>1?`<div class="small" style="margin-top:6px">${parts.map(p=>`${esc(p.name)} ${kg2(p.yield_kg)}kg`).join("　")}</div>`:""}
+  ${mats.length?`<div class="small" style="margin-top:6px">${mats.map(m=>`原料 ${esc(m.lot_no||"")}：${m.qty==null?"—":hqQty(m.qty)}${m.unit==="kg"?"kg":"ケース"}　${esc(window.hqLotPartyText?window.hqLotPartyText(m):"")}`).join("<br>")}</div>`:""}</div>`;
+ }catch(e){return ""}
+}
 async function h2C120WorkPage(w,mem,mats,msg='',pauses=[]){
  const open=mem.filter(m=>!m.end_at),ended=!!w.ended_at||w.status==='入力待ち',active=!ended&&w.status==='作業中',signatures=ended&&(['submitted','confirmed'].includes(w.review_status))?await h2C120Signatures(w.id):[];
  const title=`${w.raw_item_name||''} → ${X.h2OutputParts(w).map(p=>p.name).filter(Boolean).join('・')||w.product_name||''}`;
  const review=h2C120ReviewLabel(w),canReview=h2CanBoss()&&ended;
  let body=`${okHtml(msg)}<div class="card h2Work s${esc(w.status)}"><div class="itemHead"><div><b style="font-size:21px">${esc(title)}</b><div class="small">${esc(w.place||'')} ／ ${esc(w.work_date||'')} ／ 開始 ${time2(w.started_at)}${w.ended_at?` ／ 終了 ${time2(w.ended_at)}`:''}</div></div><span class="h2Badge h2B${esc(w.status)}">${esc(ended?'作業終了':w.status)}</span></div><div class="small" style="margin-top:6px">確認状況：<b>${esc(review)}</b>${w.review_reason?` ／ ${esc(w.review_reason)}`:''}</div></div>`;
+ /* c197：作業が終わったら、日報を開かなくても出来高・原料・歩留まり・人時生産性がすぐ見えるように */
+ if(ended)body+=await h2C197SummaryHtml(w,mem,mats);
  if(active&&h2CanPrep()){
   let palletEntries=[];try{const rows=await r2('hq_work_pallet_list_v1199c122',{p_work_ids:[w.id]});palletEntries=Array.isArray(rows)?rows:(Array.isArray(rows?.entries)?rows.entries:[])}catch(e){palletEntries=[]}
   body+=`<div class="card" id="c112Materials"><b style="font-size:22px">作業中の原料・使用数</b><div class="small">原料は、パレット（大型容器は1基）ごとに記録します。</div><button class="btn c122Read h2Big" style="margin-top:10px" ${btnAttr('h2PalletOpenReader',[w.id])}>原料のQRを読む（1パレット・1基ずつ）</button><div id="c122PalletBox"></div>${mats.map(m=>`<div class="c122Material"><b>${esc(m.item_name)}　${esc(m.lot_no)}</b>${h2PalletRecordsHtml(m,palletEntries)}</div>`).join('')}<details class="c122Manual"><summary>数を手で直す</summary><div class="small">パレット記録ができないときだけ使います。</div>${mats.map(m=>`<label class="label" style="margin-top:8px">${esc(m.item_name)} ${esc(m.lot_no)}（${m.unit==='kg'?'kg':'ケース'}）</label><div class="row"><input id="c112Qty_${esc(m.id)}" class="input" inputmode="decimal" data-c119="1" data-lot="${esc(m.lot_id)}" data-unit="${esc(m.unit)}" data-pack="${esc(m.pack_kg||'')}" value="${m.qty==null?'':hqQty(m.qty)}" placeholder="使った合計数"><button class="btn btn2" ${btnAttr('h2SaveMaterialQty',[w.id,m.id])}>使用数を保存</button></div><button class="btn green" style="width:100%;margin-top:6px" ${btnAttr('h2MatUseAll',[w.id,m.id,'save'])}>使い切った（残り全部・自動で入れて保存）</button><div class="small c119Kg" data-for="c112Qty_${esc(m.id)}"></div>`).join('')}</details></div>`;
@@ -2085,7 +2106,7 @@ async function hqWorkComparePage(from="",to=""){
 }
 function h2CmpFrom(v,to){return hqWorkComparePage(v,to)}
 function h2CmpTo(from,v){return hqWorkComparePage(from,v)}
-window.h2MakePdfC69=h2MakePdf;window.h2QrC69=h2Qr;Object.assign(window,{hqPrepCheckPage,h2CkFilter,h2ToggleStage2,hqPrepConfirmPage,h2ConfirmPrep,h2CancelPrep,hqPrepMasterPage,h2SaveMaster,h2EditMaster,h2ToggleMaster,hqStaffPage,h2TeamChanged,h2SaveStaff,h2EditStaff,h2SaveStaffEdit,h2DeleteStaff,hqStaffPrintPage,h2PrintBoard,h2PrintOps,hqTaskPlacePage,h2SaveTask,h2SavePlace,h2DeleteTask,h2DeletePlace,hqWorkTimePage,h2ExcelWorkTime,hqWorkComparePage,h2CmpFrom,h2CmpTo});
+window.h2MakePdfC69=h2MakePdf;window.h2QrC69=h2Qr;Object.assign(window,{hqAddLotParty,hqLotPartyText,hqPrepCheckPage,h2CkFilter,h2ToggleStage2,hqPrepConfirmPage,h2ConfirmPrep,h2CancelPrep,hqPrepMasterPage,h2SaveMaster,h2EditMaster,h2ToggleMaster,hqStaffPage,h2TeamChanged,h2SaveStaff,h2EditStaff,h2SaveStaffEdit,h2DeleteStaff,hqStaffPrintPage,h2PrintBoard,h2PrintOps,hqTaskPlacePage,h2SaveTask,h2SavePlace,h2DeleteTask,h2DeletePlace,hqWorkTimePage,h2ExcelWorkTime,hqWorkComparePage,h2CmpFrom,h2CmpTo});
 Object.assign(X,{workTimeData,workTimeSummary,workCompare,kgh,GROUPS});
 })();
 
