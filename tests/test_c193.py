@@ -77,5 +77,23 @@ class C193Tests(unittest.TestCase):
         self.assertEqual(n, 0, "callRpc を上書きせず、seikaRpcLayer で層として登録してください")
 
 
+    def test_c194_qrhome_layers(self):
+        """c194：qrHome も1回だけ定義し、21個の上書きを層として登録（読み込み順）。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrHome')")
+        self.assertEqual(len(ids), 21)
+        self.assertEqual(ids[0], "02-core:v199QrHomeCore")
+        self.assertEqual(ids[-1], "37-c163-returns:homeBase")
+        self.assertTrue(page.evaluate("()=>typeof seikaBase_qrHome==='function'&&window.qrHome===qrHome"))
+        page.evaluate("()=>qrHome()")
+        page.wait_for_timeout(500)
+        self.assertEqual(page.evaluate("()=>currentScreen"), "qrHome")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrHome\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
+
 if __name__ == '__main__':
     unittest.main()

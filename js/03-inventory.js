@@ -2819,8 +2819,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
 
 /* ---------- QRホームに入口を追加 ---------- */
 (function(){
- const base=qrHome;
- qrHome=async function(msg=""){
+ const base=seikaLayerCurrent("qrHome");
+ seikaLayer("qrHome","03-inventory:base",async function(msg=""){
    await base(msg);
    if(!canQrOperate())return;
    if(document.getElementById("v1208CandEntry"))return;
@@ -2830,8 +2830,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
      `<div class="card" id="v1208CandEntry"><b>仕入先・単協名の候補を編集</b>
       <div class="small">誤入力された候補を非表示にできます。</div>
       <button class="btn" style="width:100%;margin-top:10px" ${seikaEventAttrs('click','v1208CandidatePage',["supplier",""])}>候補を編集する</button></div>`);
- };
- window.qrHome=qrHome;
+ });
+ 
 })();
 
 /* ===== v1.199-c8 ④ 戻るボタンを1つ前の画面へ =====
@@ -3462,8 +3462,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   window.qrTotalsPage=qrTotalsPage;
 
   /* ③ QR在庫管理ホームにボタンを追加 */
-  const v1204HomeBase=qrHome;
-  qrHome=async function(...args){
+  const v1204HomeBase=seikaLayerCurrent("qrHome");
+  seikaLayer("qrHome","03-inventory:v1204HomeBase",async function(...args){
     const r=await v1204HomeBase.apply(this,args);
     try{
       const box=document.querySelector('.homePrimary');
@@ -3480,8 +3480,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
       }
     }catch(e){}
     return r;
-  };
-  window.qrHome=qrHome;
+  });
+  
 
   /* ボタン色 */
   try{
@@ -4715,14 +4715,14 @@ function v1250InjectHomeButtons(tries=0){
     const after=totals||list;after.parentNode.insertBefore(b,after.nextSibling);
   }
 }
-const v1250HomeBase=qrHome;
-qrHome=async function(...args){
+const v1250HomeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","03-inventory:v1250HomeBase",async function(...args){
   const r=await v1250HomeBase.apply(this,args);
   v1250InjectHomeButtons();
   v1250LoadLimits();
   return r;
-};
-window.qrHome=qrHome;
+});
+
 const v1250ListLimitsBase=qrLotListPage;
 qrLotListPage=async function(...args){await v1250LoadLimits();return v1250ListLimitsBase.apply(this,args)};
 window.qrLotListPage=qrLotListPage;
@@ -5006,9 +5006,9 @@ function v1260InjectQualityButtons(tries=0){
   b.innerHTML='品質レポート<br><span style="font-size:15px;font-weight:800">仕入先・品目・月ごとの良品率</span>';
   ql.parentNode.insertBefore(b,ql.nextSibling);
 }
-const v1260QrHomeBase=qrHome;
-qrHome=async function(...args){const r=await v1260QrHomeBase.apply(this,args);v1260InjectQualityButtons();return r};
-window.qrHome=qrHome;
+const v1260QrHomeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","03-inventory:v1260QrHomeBase",async function(...args){const r=await v1260QrHomeBase.apply(this,args);v1260InjectQualityButtons();return r});
+
 const v1260QualityListPageBase=v1103QualityListPage;
 v1103QualityListPage=async function(...args){
   const r=await v1260QualityListPageBase.apply(this,args);
@@ -5063,14 +5063,14 @@ window.v1101RecordCreated=v1101RecordCreated;
 const v1270LoadArchivesBase=v1101LoadArchives;
 v1101LoadArchives=function(...args){return v1270Retry(()=>v1270LoadArchivesBase.apply(this,args))};
 window.v1101LoadArchives=v1101LoadArchives;
-const v1270QrHomeBase=qrHome;
-qrHome=async function(...args){
+const v1270QrHomeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","03-inventory:v1270QrHomeBase",async function(...args){
   const r=await v1270QrHomeBase.apply(this,args);
   const rm=()=>document.getElementById("v199QrExcelButtonHome")?.remove();
   rm();setTimeout(rm,300);setTimeout(rm,1200);
   return r;
-};
-window.qrHome=qrHome;
+});
+
 (function(){const st=document.createElement("style");st.textContent=`.homeBtnQualityReport{background:linear-gradient(90deg,#065f46 0%,#059669 52%,#6ee7b7 100%) !important;color:#fff !important;border-color:transparent !important;}`;document.head.appendChild(st)})();
 
 /* ===== v1.199-c34 仕入先・単協名の候補を全員で共有（追加・非表示・削除・名称修正）／QRホームとメニューに入口 ===== */
@@ -5177,9 +5177,9 @@ function v1280InjectHome(tries=0){
   b.innerHTML='仕入先・単協マスタ<br><span style="font-size:15px;font-weight:800">入力候補の追加・削除・名称修正</span>';
   if(dest)dest.parentNode.insertBefore(b,dest.nextSibling);else box.appendChild(b);
 }
-const v1280QrHomeBase=qrHome;
-qrHome=async function(...args){const r=await v1280QrHomeBase.apply(this,args);v1280InjectHome();setTimeout(()=>document.getElementById("v1208CandEntry")?.remove(),300);return r};
-window.qrHome=qrHome;
+const v1280QrHomeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","03-inventory:v1280QrHomeBase",async function(...args){const r=await v1280QrHomeBase.apply(this,args);v1280InjectHome();setTimeout(()=>document.getElementById("v1208CandEntry")?.remove(),300);return r});
+
 const v1280MenuBase=accountMenu;
 accountMenu=function(...args){
   const r=v1280MenuBase.apply(this,args);
@@ -6001,9 +6001,9 @@ function v1310InjectHome(tries=0){
   const b=v1250HomeButton("v1310GradeBtn","homeBtnGrade","qrGradeSettingsPage",'規格別ロットの設定<br><span style="font-size:15px;font-weight:800">胡瓜など規格をまとめて1ロット</span>');
   anchor.parentNode.insertBefore(b,anchor.nextSibling);
 }
-const v1310HomeBase=qrHome;
-qrHome=async function(...a){const r=await v1310HomeBase.apply(this,a);v1310InjectHome();v1310LoadGradeSettings();return r};
-window.qrHome=qrHome;
+const v1310HomeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","03-inventory:v1310HomeBase",async function(...a){const r=await v1310HomeBase.apply(this,a);v1310InjectHome();v1310LoadGradeSettings();return r});
+
 
 /* 入庫画面を開いたときに規格設定を読み込む */
 setTimeout(()=>{v1310LoadGradeSettings().then(()=>v1310InjectInboundGrades()).catch(()=>{})},1500);
@@ -6368,13 +6368,13 @@ window.qrSelect=qrSelect;
    ② ホームの「未確認の低評価」が後から差し込まれてボタンがずれるため、前回の表示を先に出しておく。 */
 (function(){
  const V1420_HIDE=["v1104QrQualityArea","v135QrBatchActions","v1280PartyBtn"];
- const v1420QrHomeBase=qrHome;
- qrHome=async function(...a){
+ const v1420QrHomeBase=seikaLayerCurrent("qrHome");
+ seikaLayer("qrHome","03-inventory:v1420QrHomeBase",async function(...a){
   const r=await v1420QrHomeBase.apply(this,a);
   if(currentScreen==="qrHome")for(const id of V1420_HIDE)document.getElementById(id)?.remove();
   return r;
- };
- window.qrHome=qrHome;
+ });
+ 
  function key(){return"v1420QualityTask:"+String(db?.userId||"")+":"+String(db?.role||"")}
  const v1420LoadBase=v1143LoadQualityTask;
  v1143LoadQualityTask=async function(...a){

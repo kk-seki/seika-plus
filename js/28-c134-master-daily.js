@@ -15,8 +15,8 @@ function c134FixHome(tries=0){
  if(dest&&party)party.style.display="none";
  if(!party&&tries<30)setTimeout(()=>c134FixHome(tries+1),100);
 }
-const homeBase=qrHome;
-qrHome=async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c134FixHome(),0);return r};window.qrHome=qrHome;
+const homeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","28-c134-master-daily:homeBase",async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c134FixHome(),0);return r});
 const menuBase=accountMenu;
 accountMenu=function(...a){const r=menuBase.apply(this,a);
  const fix=()=>{const b=document.getElementById("v1280MenuParty");if(!b||b.dataset.c134)return;b.dataset.c134="1";

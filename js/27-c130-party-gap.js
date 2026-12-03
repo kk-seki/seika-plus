@@ -434,8 +434,8 @@ async function c130InjectHome(tries=0){
  const rows=await c130Gap();const sub=document.getElementById("c130GapSub");
  if(rows&&sub){const t=todayKey(),e=rows.filter(g=>c130Status(g,t)==="expired").length,s=rows.filter(g=>c130Status(g,t)==="soon").length;if(e||s)sub.textContent=`期限切れ ${e}件・${SOON_DAYS}日以内 ${s}件`}
 }
-const homeBase=qrHome;
-qrHome=async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c130InjectHome(),0);return r};window.qrHome=qrHome;
+const homeBase=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","27-c130-party-gap:homeBase",async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c130InjectHome(),0);return r});
 const menuBase=accountMenu;
 accountMenu=function(...a){const r=menuBase.apply(this,a);const add=()=>{const m=document.querySelector(".menu");if(!m||!canAdmin()||document.getElementById("c130MenuGap"))return;const p=document.getElementById("v1280MenuParty");const h=`<button id="c130MenuGap" class="btn btn2" ${seikaEventAttrs("click","c130GapPage",[""])}>GAP一覧（認証）</button>`;if(p)p.insertAdjacentHTML("afterend",h);else m.insertAdjacentHTML("afterbegin",h)};add();setTimeout(add,320);return r};window.accountMenu=accountMenu;
 {const st=document.createElement("style");st.textContent=".homeBtnGap{background:linear-gradient(90deg,#14532d 0%,#15803d 52%,#86efac 100%) !important;color:#fff !important;border-color:transparent !important;}";document.head.appendChild(st)}
