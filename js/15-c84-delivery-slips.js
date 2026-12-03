@@ -289,8 +289,8 @@ async function c84SlipPage(date){
 function c84DateChanged(){const v=document.getElementById("c84Date")?.value;if(v)return c84SlipPage(v)}
 Object.assign(window,{c87FitAll,c86EditKg,c86EditPack,c84SlipPage,c84DateChanged,c84Pdf,c84Excel,c84MonthExcel,c84RangeExcel,c84Build,c84Collect,c84Title,c84Kind,c84Add,c172SameRun,c84TicketPages,C84_CSS});
 const st=document.createElement("style");st.textContent='.homeBtnSlip{background:linear-gradient(90deg,#4a044e 0%,#a21caf 52%,#f0abfc 100%) !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,0,0,.3) !important;border-color:transparent !important;}';document.head.appendChild(st);
-const base=qrHome;
-qrHome=async function(...a){
+const base=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","15-c84-delivery-slips:base",async function(...a){
  const r=await base.apply(this,a);
  if(currentScreen==="qrHome"&&c84Can()&&!document.getElementById("c84SlipBtn")){
   const host=document.querySelector(".homePrimary");
@@ -299,8 +299,8 @@ qrHome=async function(...a){
   if(anchor)anchor.insertAdjacentHTML("afterend",html);else host?.insertAdjacentHTML("beforeend",html);
  }
  return r;
-};
-window.qrHome=qrHome;
+});
+
 try{
  const sec={title:"伝票（納品書・請求書）を発行する",where:"QR在庫管理 → 伝票発行（埼玉・深谷・本社工場・荻沼）",
   steps:["「伝票の日付（納品日）」を選ぶと、その日付の伝票に載る出庫（取消したものを除く）から伝票ができます。「前の日」「今日」「明日」「次の日」でも選べます。",

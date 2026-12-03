@@ -171,8 +171,8 @@ try{
 
 /* QR在庫管理のホームにボタン */
 try{
- const homeBase=qrHome;
- qrHome=async function(...a){
+ const homeBase=seikaLayerCurrent("qrHome");
+ seikaLayer("qrHome","37-c163-returns:homeBase",async function(...a){
   const r=await homeBase.apply(this,a);
   try{
    if(currentScreen==="qrHome"&&canReturn()&&!document.getElementById("c163ReturnsButton")){
@@ -181,8 +181,8 @@ try{
    }
   }catch(_){}
   return r;
- };
- window.qrHome=qrHome;
+ });
+ 
 }catch(e){}
 
 Object.assign(window,{c163ReturnsPage,c163Search,c163SetMode,c163OpenForm,c163Save,c163BackToList,c163Cancel,c163KeyEnter,c163StartCamera,c163StopCamera,c163ReturnsState:st});

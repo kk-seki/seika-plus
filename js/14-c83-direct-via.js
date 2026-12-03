@@ -68,8 +68,8 @@ async function c83Cancel(lotId){
 }
 Object.assign(window,{c83ViaPage,c83ContChanged,c83ItemChanged,c83DayChanged,c83DateChanged,c83Save,c83Cancel});
 const st=document.createElement("style");st.textContent='.homeBtnHqVia{background:linear-gradient(90deg,#3f2a1d 0%,#7c4a2d 52%,#d6a77a 100%) !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,0,0,.3) !important;border-color:transparent !important;}';document.head.appendChild(st);
-const base=qrHome;
-qrHome=async function(...a){
+const base=seikaLayerCurrent("qrHome");
+seikaLayer("qrHome","14-c83-direct-via:base",async function(...a){
  const r=await base.apply(this,a);
  if(currentScreen==="qrHome"&&c83Can()&&!document.getElementById("c83ViaBtn")){
   const host=document.querySelector(".homePrimary"),after=host?.querySelector(".homeBtnQr");
@@ -77,8 +77,8 @@ qrHome=async function(...a){
   if(after)after.insertAdjacentHTML("afterend",html);else host?.insertAdjacentHTML("beforeend",html);
  }
  return r;
-};
-window.qrHome=qrHome;
+});
+
 try{
  const sec={title:"本社直接入荷（石岡経由）を登録する",where:"QR在庫管理 → 本社直接入荷（石岡経由）",
   steps:["本社へ直接入荷する原料のうち、石岡を通って積み込むものに使います。石岡の入庫（QR入庫）はしません。",
