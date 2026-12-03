@@ -88,12 +88,12 @@ async function c168UsagePage(days,area){
 
 /* メニューにボタン（見られる人だけ） */
 try{
- const menuBase=accountMenu;
- accountMenu=function(...a){const r=menuBase.apply(this,a);
+ const menuBase=seikaLayerCurrent("accountMenu");
+ seikaLayer("accountMenu","39-c168-usage:menuBase",function(...a){const r=menuBase.apply(this,a);
   c168CanView().then(ok=>{const m=document.querySelector(".menu");if(!ok||!m||document.getElementById("c168MenuUsage"))return;
    m.insertAdjacentHTML("beforeend",`<button id="c168MenuUsage" class="btn btn2" ${seikaEventAttrs("click","c168UsagePage",[])}>アカウント別の利用状況</button>`)}).catch(()=>{});
-  return r};
- window.accountMenu=accountMenu;
+  return r});
+ 
 }catch(e){}
 
 Object.assign(window,{c168UsagePage,c168CanView,c168Lib:{ago,screenLabel,roleLabel,isHq,state:st}});

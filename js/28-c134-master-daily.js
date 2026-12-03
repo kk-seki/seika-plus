@@ -17,12 +17,12 @@ function c134FixHome(tries=0){
 }
 const homeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","28-c134-master-daily:homeBase",async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c134FixHome(),0);return r});
-const menuBase=accountMenu;
-accountMenu=function(...a){const r=menuBase.apply(this,a);
+const menuBase=seikaLayerCurrent("accountMenu");
+seikaLayer("accountMenu","28-c134-master-daily:menuBase",function(...a){const r=menuBase.apply(this,a);
  const fix=()=>{const b=document.getElementById("v1280MenuParty");if(!b||b.dataset.c134)return;b.dataset.c134="1";
   if(canAdmin()){b.textContent=LABEL;b.setAttribute("data-seika-click-action","v194DestinationsPage");b.setAttribute("data-seika-click-args",encodeURIComponent(JSON.stringify([""])))}
   else b.textContent="仕入先・単協マスタ"};
- fix();setTimeout(fix,350);return r};window.accountMenu=accountMenu;
+ fix();setTimeout(fix,350);return r});
 
 /* 納品先マスタの画面の上にタブ */
 if(typeof v194DestinationsPage==="function"){

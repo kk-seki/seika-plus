@@ -436,8 +436,8 @@ async function c130InjectHome(tries=0){
 }
 const homeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","27-c130-party-gap:homeBase",async function(...a){const r=await homeBase.apply(this,a);setTimeout(()=>c130InjectHome(),0);return r});
-const menuBase=accountMenu;
-accountMenu=function(...a){const r=menuBase.apply(this,a);const add=()=>{const m=document.querySelector(".menu");if(!m||!canAdmin()||document.getElementById("c130MenuGap"))return;const p=document.getElementById("v1280MenuParty");const h=`<button id="c130MenuGap" class="btn btn2" ${seikaEventAttrs("click","c130GapPage",[""])}>GAP一覧（認証）</button>`;if(p)p.insertAdjacentHTML("afterend",h);else m.insertAdjacentHTML("afterbegin",h)};add();setTimeout(add,320);return r};window.accountMenu=accountMenu;
+const menuBase=seikaLayerCurrent("accountMenu");
+seikaLayer("accountMenu","27-c130-party-gap:menuBase",function(...a){const r=menuBase.apply(this,a);const add=()=>{const m=document.querySelector(".menu");if(!m||!canAdmin()||document.getElementById("c130MenuGap"))return;const p=document.getElementById("v1280MenuParty");const h=`<button id="c130MenuGap" class="btn btn2" ${seikaEventAttrs("click","c130GapPage",[""])}>GAP一覧（認証）</button>`;if(p)p.insertAdjacentHTML("afterend",h);else m.insertAdjacentHTML("afterbegin",h)};add();setTimeout(add,320);return r});
 {const st=document.createElement("style");st.textContent=".homeBtnGap{background:linear-gradient(90deg,#14532d 0%,#15803d 52%,#86efac 100%) !important;color:#fff !important;border-color:transparent !important;}";document.head.appendChild(st)}
 
 Object.assign(window,{c130MasterTabs,c134HideLoose,c130Master,c130Resolve,c130ResolveIn,c130CheckParties,c130PartyPage,c130RegisterOne,c130RegisterAll,c130MergePage,c130MergeSearch,c130MergeRun,

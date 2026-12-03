@@ -5180,15 +5180,15 @@ function v1280InjectHome(tries=0){
 const v1280QrHomeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","03-inventory:v1280QrHomeBase",async function(...args){const r=await v1280QrHomeBase.apply(this,args);v1280InjectHome();setTimeout(()=>document.getElementById("v1208CandEntry")?.remove(),300);return r});
 
-const v1280MenuBase=accountMenu;
-accountMenu=function(...args){
+const v1280MenuBase=seikaLayerCurrent("accountMenu");
+seikaLayer("accountMenu","03-inventory:v1280MenuBase",function(...args){
   const r=v1280MenuBase.apply(this,args);
   const add=()=>{const m=document.querySelector(".menu");if(!m||!canQrOperate()||document.getElementById("v1280MenuParty"))return;
     m.insertAdjacentHTML("afterbegin",`<button id="v1280MenuParty" class="btn btn2" ${seikaEventAttrs('click','v1208CandidatePage',["supplier",""])}>仕入先・単協マスタ（入力候補）</button>`)};
   add();setTimeout(add,300);
   return r;
-};
-window.accountMenu=accountMenu;
+});
+
 (function(){const st=document.createElement("style");st.textContent=`.homeBtnParty{background:linear-gradient(90deg,#3f6212 0%,#65a30d 52%,#bef264 100%) !important;color:#fff !important;border-color:transparent !important;}`;document.head.appendChild(st)})();
 
 /* ===== v1.199-c35 残り0のまま90日を過ぎたQRロットを一覧・検索の通常表示から外す（過去のロットも含める切替） ===== */
