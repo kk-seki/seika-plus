@@ -112,6 +112,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?home\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c200_account_menu_layers(self):
+        """c200：accountMenu も1回だけ定義し、12個の上書きを層として登録（読み込み順）。メニューが開き、後の版のボタンも出る。"""
+        import re
+        page = self.open_app("admin")
+        ids = page.evaluate("()=>seikaLayerIds('accountMenu')")
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(ids[0], "02-core:v161AccountMenuCore")
+        self.assertEqual(ids[-1], "39-c168-usage:menuBase")
+        self.assertTrue(page.evaluate("()=>typeof seikaBase_accountMenu==='function'&&window.accountMenu===accountMenu"))
+        page.evaluate("()=>accountMenu()")
+        page.wait_for_selector('.menu')
+        page.wait_for_timeout(300)
+        self.assertGreater(page.locator('.menu button').count(), 3)
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?accountMenu\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

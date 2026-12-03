@@ -194,10 +194,10 @@ function c165AssistUseAll(){
 
 /* ---------- メニュー・操作ガイド・見た目 ---------- */
 try{
- const menuBase=accountMenu;
- accountMenu=function(...a){const r=menuBase.apply(this,a);setTimeout(()=>{const m=document.querySelector(".menu");if(!m||!canUse()||document.getElementById("c165MenuAsk"))return;
-  m.insertAdjacentHTML("afterbegin",`<button id="c165MenuAsk" class="btn btn2" ${seikaEventAttrs("click","c165AskPage",[])}>AIに聞く</button>`)},0);return r};
- window.accountMenu=accountMenu;
+ const menuBase=seikaLayerCurrent("accountMenu");
+ seikaLayer("accountMenu","38-c165-ai:menuBase",function(...a){const r=menuBase.apply(this,a);setTimeout(()=>{const m=document.querySelector(".menu");if(!m||!canUse()||document.getElementById("c165MenuAsk"))return;
+  m.insertAdjacentHTML("afterbegin",`<button id="c165MenuAsk" class="btn btn2" ${seikaEventAttrs("click","c165AskPage",[])}>AIに聞く</button>`)},0);return r});
+ 
 }catch(e){}
 Object.assign(window,{c165Ai,c165LoadSummary,c165RefreshSummary,c165InjectHome,c165AskPage,c165AskExample,c165AskClear,c165AskSend,c165LoadUsage,
  c165InjectQuality,c165PhotoPick,c165PhotoPicked,c165InjectAssist,c165AssistRun,c165AssistUse,c165AssistUseAll,c165State:{sum,ask,assist}});
