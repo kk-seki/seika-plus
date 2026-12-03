@@ -274,6 +274,23 @@ class HqStockNavigation(unittest.TestCase):
         page.wait_for_function("()=>!document.getElementById('y196Alert')")
         self.assertIn(['hq_yield_alert_dismiss_v1199c196', {'p_work_ids': ['W6']}], page.evaluate("()=>__rpcs"))
 
+    def test_c197_work_page_shows_results(self):
+        page = self.app('hq_worker')
+        page.evaluate("""()=>{const T=__T,d=ymdKey(new Date()),at=(h)=>new Date(Date.now()-h*3600e3).toISOString();
+          T.hq_works_v1500.push({id:'W8',kind:'下処理',status:'完了',confirm_status:'確定',c120_flow:true,review_status:'confirmed',work_date:d,raw_item_name:'長葱',product_name:'白身',outputs:[{name:'白身',yield_kg:40}],yield_kg:40,waste_kg:20,report_raw_kg:80,started_at:at(3),ended_at:at(1)});
+          T.hq_work_members_v1500.push({id:'P10',work_id:'W8',staff_id:'S1',staff_name:'佐藤 花子',phase:'作業',start_at:at(3),end_at:at(1)});
+          T.hq_work_materials_v1500.push({id:'M8',work_id:'W8',lot_id:'L1',lot_no:'H261025-01',item_name:'長葱',unit:'case',qty:8,pack_kg:10});
+          T.hq_lots_v1400.find(l=>l.id==='L1').cooperative_name='JAみどり';
+          T.hq_yield_item_standards_v1199c196=[{item_name:'長葱',standard_rate:60,standard_kg_per_hour:30,focus:true}];
+          hqWorkPage('W8')}""")
+        page.wait_for_selector('#c197Summary')
+        text = page.locator('#c197Summary').inner_text()
+        self.assertIn('50.0', text)     # 歩留まり 40÷80
+        self.assertIn('20.0', text)     # 40kg ÷ 2人時
+        self.assertIn('下回り', text)
+        self.assertIn('出来高', text)
+        self.assertIn('単協 JAみどり', text)
+
     def test_stage2_and_prep_home_unchanged(self):
         page = self.app('hq_worker')
         page.evaluate("()=>{__T.hq_settings_v1500[0].value=true; __h2.H2.s2=null;}")
