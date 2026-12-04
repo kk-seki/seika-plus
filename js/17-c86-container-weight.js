@@ -22,14 +22,14 @@ function boxHtml(){const big=BIG.includes(String(pageLot?.container_type||""));
  return big?`<label class="label" style="margin-top:10px">総重量（kg） <span style="color:#dc2626">必須</span></label><input id="c86Kg" class="input" inputmode="decimal" placeholder="例：808"><div class="small">出庫する${esc(pageLot.container_type)}全部の重さです。伝票の数量に入ります（石岡の在庫の重さは変わりません）。</div>`
  :`<label class="label" style="margin-top:10px">入数（量目と違うときだけ）</label><input id="c86Pack" class="input" placeholder="例：12kg（ロットの量目：${esc(pageLot?.pack_weight||"なし")}）"><div class="small">伝票の入数に入ります（本社へ出庫するときは、本社移動用の貼り紙の量目にも入ります）。空欄ならロットの量目のままです。在庫（ケース数）は変わりません。</div>`}
 function toggle(){const b=document.getElementById("c86Box");if(!b)return;const d=document.getElementById("qrMoveDestination")?.value||"",big=BIG.includes(String(pageLot?.container_type||""));b.style.display=DESTS.includes(d)||(HQS.includes(d)&&!big)?"block":"none"}
-const opBase=qrOperationLotPage;
-qrOperationLotPage=async function(kind,q){
+const opBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","17-c86-container-weight:opBase",async function(kind,q){
  const r=await opBase.apply(this,arguments);
  if(kind==="out"){try{pageLot=await qrFindLot(q).catch(()=>null);const after=document.getElementById("c50ShipBox")||document.getElementById("qrShipTimingBox");
   if(after&&pageLot&&!document.getElementById("c86Box")){after.insertAdjacentHTML("afterend",`<div id="c86Box" style="display:none">${boxHtml()}</div>`);toggle()}}catch(e){console.warn("[総重量]",e)}}
  return r;
-};
-window.qrOperationLotPage=qrOperationLotPage;
+});
+
 document.addEventListener("change",e=>{if(e.target?.id==="qrMoveDestination")toggle()},true);
 const saveBase=seikaLayerCurrent("qrSaveLotMovement");
 seikaLayer("qrSaveLotMovement","17-c86-container-weight:saveBase",async function(kind,q){

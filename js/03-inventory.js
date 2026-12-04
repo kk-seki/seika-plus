@@ -4575,8 +4575,8 @@ function v1250SortAlert(){const s=qrLotListState;return qrLotListPage(s.selected
 const v1250ListPageBase=qrLotListPage;
 qrLotListPage=async function(...args){await v1250LoadChecks();return v1250ListPageBase.apply(this,args)};
 window.qrLotListPage=qrLotListPage;
-const v1250OpPageBase=qrOperationLotPage;
-qrOperationLotPage=async function(kind,q){
+const v1250OpPageBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","03-inventory:v1250OpPageBase",async function(kind,q){
   if(kind==="out")await v1250LoadChecks();
   const r=await v1250OpPageBase.apply(this,arguments);
   if(kind!=="out")return r;
@@ -4588,8 +4588,8 @@ qrOperationLotPage=async function(kind,q){
     }
   }catch(e){console.warn("[保管期間アラート]",e)}
   return r;
-};
-window.qrOperationLotPage=qrOperationLotPage;
+});
+
 function v1250GuardUse(lot,what){
   const info=v1250Info(lot);
   if(!info||info.effective<5)return true;
@@ -4726,9 +4726,9 @@ seikaLayer("qrHome","03-inventory:v1250HomeBase",async function(...args){
 const v1250ListLimitsBase=qrLotListPage;
 qrLotListPage=async function(...args){await v1250LoadLimits();return v1250ListLimitsBase.apply(this,args)};
 window.qrLotListPage=qrLotListPage;
-const v1250OpLimitsBase=qrOperationLotPage;
-qrOperationLotPage=async function(...args){if(args[0]==="out")await v1250LoadLimits();return v1250OpLimitsBase.apply(this,args)};
-window.qrOperationLotPage=qrOperationLotPage;
+const v1250OpLimitsBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","03-inventory:v1250OpLimitsBase",async function(...args){if(args[0]==="out")await v1250LoadLimits();return v1250OpLimitsBase.apply(this,args)});
+
 if(typeof v195LoadTrimLots==="function"){
   const v1250TrimLoadBase=v195LoadTrimLots;
   v195LoadTrimLots=async function(...args){await v1250LoadLimits();return v1250TrimLoadBase.apply(this,args)};
@@ -5648,8 +5648,8 @@ try{}catch(e){}
 
 /* 出庫・廃棄・実数調整：規格ごとの数量 */
 let v1310PendingOp=null;
-const v1310OpPageBase=qrOperationLotPage;
-qrOperationLotPage=async function(kind,q){
+const v1310OpPageBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","03-inventory:v1310OpPageBase",async function(kind,q){
   if(["out","waste","adjust"].includes(kind))await v1310LoadGrades(true);
   const r=await v1310OpPageBase.apply(this,arguments);
   if(!["out","waste","adjust"].includes(kind))return r;
@@ -5665,8 +5665,8 @@ qrOperationLotPage=async function(kind,q){
     v1310OpGradeSum(unit);
   }catch(e){console.warn("[規格別ロット]",e)}
   return r;
-};
-window.qrOperationLotPage=qrOperationLotPage;
+});
+
 function v1310OpGradeSum(unit){
   const box=document.getElementById("v1310OpGrades");if(!box)return;
   const adj=box.dataset.kind==="adjust";let sum=0,bad="";

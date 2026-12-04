@@ -619,9 +619,9 @@ async function hqIshiokaPendingPage(){
 const hqScanBase=qrScannedLotActionPage;
 qrScannedLotActionPage=function(q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqScanBase.call(this,q,...rest)};
 window.qrScannedLotActionPage=qrScannedLotActionPage;
-const hqOpLotBase=qrOperationLotPage;
-qrOperationLotPage=function(kind,q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqOpLotBase.call(this,kind,q,...rest)};
-window.qrOperationLotPage=qrOperationLotPage;
+const hqOpLotBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","04-honsha:hqOpLotBase",function(kind,q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqOpLotBase.call(this,kind,q,...rest)});
+
 
 /* ---- 荷受け担当者・下処理班は本社の画面だけ ---- */
 const HQ_ONLY_ALLOWED=["c117ReportPage","c117ReportList","c120SignaturePage","login","accountMenu","changePasswordPage","displaySettingsPage","v195RoleGuidePage","settings"];
@@ -2931,8 +2931,8 @@ try{
 
 /* ===== v1.199-c49 QR出庫：ロット全てを出庫 ===== */
 (function(){
-const c49OpPageBase=qrOperationLotPage;
-qrOperationLotPage=async function(kind,q){
+const c49OpPageBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","04-honsha:c49OpPageBase",async function(kind,q){
  const r=await c49OpPageBase.apply(this,arguments);
  if(kind!=="out")return r;
  try{
@@ -2943,8 +2943,8 @@ qrOperationLotPage=async function(kind,q){
   qty.insertAdjacentHTML("afterend",`<button id="c49AllOutBtn" type="button" class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c49FillAllOut",[lot.qr_key])}>ロット全てを出庫（残り ${fmt(cur)} ${esc(qrLotUnit(lot))}）</button>`);
  }catch(e){console.warn("[ロット全てを出庫]",e)}
  return r;
-};
-window.qrOperationLotPage=qrOperationLotPage;
+});
+
 async function c49FillAllOut(key){
  const grades=[...document.querySelectorAll(".v1310OpGrade")];
  try{const lot=await qrFindLot(key);
@@ -2980,13 +2980,13 @@ function c50RelabelTimings(root=document){root.querySelectorAll("#qrShipTiming o
 const C50_SHIP_DESTS=["本社","荻沼"],c50ShipDest=d=>C50_SHIP_DESTS.includes(String(d||""));
 function c50ShipLabel(d){const l=document.getElementById("c50ShipLabel"),n=document.getElementById("c50ShipNote");if(l)l.textContent=`${d==="荻沼"?"荻沼":"本社"}への便（必須）`;if(n)n.textContent=d==="荻沼"?"荻沼の伝票の便と入荷日（当日便は出庫した日、翌日便は次の日）に使います。":"本社の画面に「原料便（12時着）・翌日便」のように出ます。"}
 function c50ToggleShipBox(){const box=document.getElementById("c50ShipBox");if(!box)return;const d=document.getElementById("qrMoveDestination")?.value||"";box.style.display=c50ShipDest(d)?"block":"none";c50ShipLabel(d)}
-const c50OpPageBase=qrOperationLotPage;
-qrOperationLotPage=async function(kind,q){
+const c50OpPageBase=seikaLayerCurrent("qrOperationLotPage");
+seikaLayer("qrOperationLotPage","04-honsha:c50OpPageBase",async function(kind,q){
  const r=await c50OpPageBase.apply(this,arguments);
  if(kind==="out"){try{c50RelabelTimings();const t=document.getElementById("qrShipTimingBox");if(t&&!document.getElementById("c50ShipBox")){t.insertAdjacentHTML("afterend",c50ShipBoxHtml());const d=document.getElementById("qrMoveDestination");d?.addEventListener("change",c50ToggleShipBox);c50ToggleShipBox()}}catch(e){console.warn("[本社の便]",e)}}
  return r;
-};
-window.qrOperationLotPage=qrOperationLotPage;
+});
+
 function c50ReadShip(){
  const runEl=document.getElementById("c50ShipRun"),dayEl=document.getElementById("c50ShipDay");if(!runEl||!dayEl)return null;
  const r=c50Runs()[Number(runEl.value)];
