@@ -55,8 +55,8 @@ const c64ResetBase=v1115TrimmingReset;
 v1115TrimmingReset=function(...args){c64Waste={kg:'',touched:false};return c64ResetBase.apply(this,args)};
 window.v1115TrimmingReset=v1115TrimmingReset;
 
-const c64SaveBase=v1115SaveTrimming;
-v1115SaveTrimming=async function(...args){
+const c64SaveBase=seikaLayerCurrent("v1115SaveTrimming");
+seikaLayer("v1115SaveTrimming","08-c64-daily-report:c64SaveBase",async function(...args){
  const el=document.getElementById('trimWasteKg'),raw=String(el?.value??'').trim(),kg=raw===''?0:Number(raw);
  if(!Number.isFinite(kg)||kg<0)return alert('④の「廃棄した重さ」は0以上の数字で入力してください（捨てていないときは0）');
  const t=v1115TrimmingTotals();
@@ -66,8 +66,8 @@ v1115SaveTrimming=async function(...args){
  c64PendingWaste=kg;
  try{return await c64SaveBase.apply(this,args)}
  finally{window.confirm=confirmBase;c64PendingWaste=null}
-};
-window.v1115SaveTrimming=v1115SaveTrimming;
+});
+
 
 const c64RpcBase=seikaRpcCurrent();
 seikaRpcLayer("c64-日報の廃棄",async function(name,args){

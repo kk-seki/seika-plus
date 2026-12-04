@@ -13,6 +13,9 @@ class C182Tests(unittest.TestCase):
         prog = """
         let calls=0;let db={role:''};var window={};
         let loadHistoryTablesToDb=async function(){calls++};
+        /* c215：層のしくみ（seikaLayer）の代わり */
+        const seikaLayerCurrent=n=>{const f=eval(n);return function(...a){return f.apply(this,a)}};
+        const seikaLayer=(n,id,fn)=>{if(n==='loadHistoryTablesToDb')loadHistoryTablesToDb=fn;else if(n==='v188RolePayload'&&typeof v188RolePayload!=='undefined')v188RolePayload=fn;else window[n]=fn;return fn};
         """ + tail + """
         (async()=>{const out=[];for(const r of ['hq_prep','hq_worker','hq_receiver','hq_clerk','admin','worker','buyer','clerk']){db.role=r;const before=calls;await loadHistoryTablesToDb();out.push([r,calls-before])}console.log(JSON.stringify(out))})();
         """

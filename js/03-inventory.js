@@ -99,7 +99,7 @@ function v177AddSummarySheet(wb,s,normal,qr){const all=[...v177ExcelDetailRows(s
 function v177DownloadExcel(id){const s=countSession(id);if(!s||!v177Session(s))return v171DownloadExcel(id);if(!v177Completed(s))return alert('Excelは通常在庫・QR在庫を完了し、在庫反映後に出力できます。');if(!ensureXlsxReady())return;const wb=XLSX.utils.book_new(),normal=v177AddDetailSheet(wb,`${s.roomLabel} 通常在庫`,`${s.roomLabel} 通常在庫 棚卸し結果`,s,'normal'),qr=v177AddDetailSheet(wb,`${s.roomLabel} QR在庫`,`${s.roomLabel} QR在庫 棚卸し結果`,s,'qr');v177AddSummarySheet(wb,s,normal,qr);downloadWorkbookXlsx(wb,`棚卸し結果_在庫反映済み_${String(s.roomLabel||'冷蔵庫').replace(/[\\/:*?"<>|]/g,'_')}_${String(s.countNo||'棚卸し').replace(/[\\/:*?"<>|]/g,'_')}.xlsx`);inventoryCountHome('単価入力で金額・品目集計・総額が連動するExcelを出力しました。')}
 function v177Home(msg=''){setScreen('inventoryCountHome',[msg]);if(!v177Allowed())return home();const sessions=countSessions().slice().sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0)),active=sessions.filter(v177Session).filter(s=>!v177Completed(s)),history=sessions.filter(s=>!active.includes(s));const card=s=>{if(!v177Session(s))return `<div class="card"><b>${esc(s.countNo||'')}</b><div class="small">${esc(s.roomLabel||'')} / 旧仕様（閲覧・旧Excelのみ）</div><button class="btn btn2" style="margin-top:8px" ${seikaEventAttrs('click','v171ReadOnlyView',[s.id])}>結果を閲覧</button><button class="btn orange" style="margin-top:8px" ${seikaEventAttrs('click','v171DownloadExcel',[s.id])}>旧Excelを出力</button></div>`;const normal=v177SectionDone(s,'normal'),qr=v177SectionDone(s,'qr'),applied=v177Completed(s);return `<div class="card"><div class="itemHead"><div><b>${esc(s.countNo||'')}</b><div class="small">${esc(s.roomLabel||'')} / 開始：${esc(s.startedAt?dt(s.startedAt):'－')}</div></div><span class="badge ${applied?'normal':normal&&qr?'excess':'unset'}">${applied?'反映済み':normal&&qr?'反映待ち':'入力中'}</span></div>${!applied?`<div class="mini" style="margin-top:9px"><button class="btn green" ${seikaEventAttrs('click','v177SectionPage',[s.id,'normal'])}>通常在庫 ${normal?'完了・確認':'入力'}</button><button class="btn blue" ${seikaEventAttrs('click','v177SectionPage',[s.id,'qr'])}>QR在庫 ${qr?'完了・確認':'入力'}</button>${normal&&qr?`<button class="btn orange" ${seikaEventAttrs('click','v177Finalize',[s.id])}>在庫へ反映</button>`:''}</div>`:`<div class="mini" style="margin-top:9px"><button class="btn orange" ${seikaEventAttrs('click','v177DownloadExcel',[s.id])}>Excelを出力</button><button class="btn btn2" ${seikaEventAttrs('click','v177PrintNormal',[s.id])}>通常記入票</button><button class="btn btn2" ${seikaEventAttrs('click','v177PrintQrPages',[s.id])}>QR品目別記入票</button></div>`}</div>`};pageShell('棚卸しモード',`${esc(v119RoleLabel())} / v1.185`,`${okHtml(msg)}<div class="card notice"><b>棚卸しの流れ</b><div class="small">①冷蔵庫を選択して開始時点で在庫がある通常品目・QRロットの記入票を印刷 → ②通常在庫・QR在庫を別々に完了 → ③両方完了後に在庫へ安全に反映 → ④Excelを出力</div></div><div class="card"><b>棚卸しを開始（管理者・青果社員）</b><div class="grid" style="margin-top:9px"><button class="btn orange" ${seikaEventAttrs('click','v177Start',['room2'])}>第2冷蔵庫を開始</button><button class="btn orange" ${seikaEventAttrs('click','v177Start',['room3'])}>第3冷蔵庫を開始</button></div></div><div class="card"><b>進行中・反映待ち</b>${active.map(card).join('')||'<div class="small">進行中の棚卸しはありません。</div>'}</div><div class="card"><b>反映済み・旧履歴</b>${history.map(card).join('')||'<div class="small">履歴はまだありません。</div>'}</div>`)}
 async function refreshData(){if(v177ReloadRunning)return;const pending=v161PendingCount();if(pending){v161ShowProcessing('未同期データを再送しています');try{await retryPendingSync();if(v161PendingCount())throw new Error('未同期データが残っています。')}catch(error){alert(`未同期データを保護するため再読込を中断しました。\n${v161ErrorText(error)}`);return}finally{v161HideProcessing()}}v177ReloadRunning=true;v161ShowProcessing('クラウドの最新データを読み込んでいます');try{await loadCloud();await renderCurrent();setSyncState('保存済み',`再読込 ${new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`);updateSyncDisplay();return true}catch(error){setSyncState('失敗');updateSyncDisplay();alert(`再読込できませんでした。\n${v161ErrorText(error)}`);return false}finally{v177ReloadRunning=false;v161HideProcessing()}}
-startInventoryCount=v177Start;inventoryCountHome=v177Home;seikaLayer("inventoryCountPage","03-inventory:",(id,msg='')=>{const s=countSession(id);return v177Session(s)?v177SectionPage(id,'normal',msg):v171SectionPage(id,'normal',msg)});downloadInventoryCountExcel=v177DownloadExcel;window.APP_VERSION='v1.179';document.title='SEIKA＋ v1.193 週次廃棄レポート版';
+seikaLayer("startInventoryCount","03-inventory:reset:v177Start",function(...a){return v177Start.apply(this,a)});inventoryCountHome=v177Home;seikaLayer("inventoryCountPage","03-inventory:",(id,msg='')=>{const s=countSession(id);return v177Session(s)?v177SectionPage(id,'normal',msg):v171SectionPage(id,'normal',msg)});downloadInventoryCountExcel=v177DownloadExcel;window.APP_VERSION='v1.179';document.title='SEIKA＋ v1.193 週次廃棄レポート版';
 function v177Guide(){setScreen('inventoryCountGuidePage');if(!v177Allowed())return home();pageShell('棚卸しモードの使い方','管理者・青果社員のみ / v1.185',`<div class="card notice"><b>1. 記入票を印刷</b><div class="small">冷蔵庫を選んで開始すると、棚卸し開始時点で在庫がある通常品目とQRロットを固定します。通常在庫は冷蔵庫別、QR在庫は品目別1ページで印刷できます。</div></div><div class="card"><b>2. 通常在庫・QR在庫を別々に完了</b><div class="small">通常在庫は量目kg×ケース数と端数、任意の仕入先・備考を入力します。QR在庫は品目切替、QR読取・コード入力・一覧選択で入力し、開始時より減った場合は出庫先と当日発注分／翌日発注分を必ず選択します。</div></div><div class="card"><b>3. 在庫へ反映・Excel出力</b><div class="small">通常在庫とQR在庫の両方を完了すると「在庫へ反映」が表示されます。反映済み後に、冷蔵庫別の通常在庫・QR在庫・品目集計を含むExcelを出力できます。</div></div><div class="card"><b>安全な再読込</b><div class="small">未同期データがある場合は先に再送します。再送できないときは、端末内の未同期データを残したまま再読込を中断します。</div></div>`)}
 inventoryCountGuidePage=v177Guide;
 for(const role of ['admin','worker']){const guide=V195_ROLE_GUIDES?.[role],index=guide?.sections?.findIndex(section=>String(section.title||'').includes('棚卸し'));if(index>=0)guide.sections[index]={title:'棚卸しモード',where:'ホーム → 棚卸しモード',steps:['冷蔵庫を選択して、開始時点で在庫がある記入票を印刷します。','通常在庫とQR在庫を別々に入力し、各完了ボタンで保存します。','両方完了後に在庫へ反映します。','反映済み後に単価入力対応のExcelを出力します。'],check:'QR減少時は出庫先と当日発注分／翌日発注分を確認します。',caution:'棚卸し開始後に同じQRロットが通常操作されていた場合は、反映を中断して確認します。'} }
@@ -479,7 +479,7 @@ window.v1184StartInventoryCount=async function(room){
   finally{v161HideProcessing();}
 };
 window.v177Start=window.v1184StartInventoryCount;
-startInventoryCount=window.v1184StartInventoryCount;
+seikaLayer("startInventoryCount","03-inventory:reset:v1184StartInventoryCount",window.v1184StartInventoryCount);
 const v1184InventoryCountHomeCore=window.inventoryCountHome;
 window.inventoryCountHome=function(msg=''){const result=v1184InventoryCountHomeCore(msg);const shell=[...document.querySelectorAll('.small')].find(node=>/v1\.179/.test(node.textContent||''));if(shell)shell.textContent=String(shell.textContent||'').replace(/v1\.179/g,'v1.184');return result;};
 inventoryCountHome=window.inventoryCountHome;
@@ -544,7 +544,7 @@ function v186Home(msg=''){
 function v186Guide(){setScreen('inventoryCountGuidePage');if(!v177Allowed())return home();pageShell('棚卸しモードの使い方','管理者・青果社員のみ / v1.187',`<div class="card notice"><b>1. 記入票を印刷</b><div class="small">第2・第3冷蔵庫を選び、「通常・QR記入票を印刷」を押します。ボタンを押した時点の最新在庫が記載されます。</div></div><div class="card"><b>2. いつもの画面で入力・訂正</b><div class="small">通常在庫は「通常在庫入力」、QRは「QR出庫」または「QR在庫調整」を使用します。棚卸し専用入力画面はありません。</div></div><div class="card"><b>3. 確定・Excel</b><div class="small">入力・訂正が終わったら棚卸しモードへ戻り、「現在の在庫で棚卸しを確定」を押します。確定時点の最新在庫が保存され、Excelを出力できます。</div></div><div class="card"><b>データ保護</b><div class="small">未同期データが残る場合は確定を停止します。旧棚卸し履歴も削除せず、画面下部から確認できます。</div></div>`)}
 function v186OpenLegacy(id){const session=countSession(id);if(!session)return inventoryCountHome('旧棚卸しが見つかりません。');if(v177Session(session))return v177Completed(session)?v171ReadOnlyView(id):v177SectionPage(id,'normal');if(typeof v124NormalizeSession==='function')v124NormalizeSession(session);return v186InventoryCountPageLegacy(id,'旧棚卸しデータを保持したまま表示しています。')}
 window.v186Start=v186Start;window.v186PrintLatest=v186PrintLatest;window.v186Confirm=v186Confirm;window.v186DownloadExcel=v186DownloadExcel;window.v186OpenNormal=v186OpenNormal;window.v186OpenQrOut=v186OpenQrOut;window.v186OpenQrAdjust=v186OpenQrAdjust;window.v186OpenLegacy=v186OpenLegacy;
-window.inventoryCountHome=v186Home;inventoryCountHome=v186Home;startInventoryCount=v186Start;downloadInventoryCountExcel=v186DownloadExcel;inventoryCountGuidePage=v186Guide;
+window.inventoryCountHome=v186Home;inventoryCountHome=v186Home;seikaLayer("startInventoryCount","03-inventory:reset:v186Start",function(...a){return v186Start.apply(this,a)});downloadInventoryCountExcel=v186DownloadExcel;inventoryCountGuidePage=v186Guide;
 const v186InventoryCountPageLegacy=seikaLayerCurrent("inventoryCountPage");seikaLayer("inventoryCountPage","03-inventory:v186InventoryCountPageLegacy",function(id,msg=''){const session=countSession(id);return v186Session(session)?v186Home(msg):v186InventoryCountPageLegacy(id,msg)});
 window.APP_VERSION='v1.186';document.title='SEIKA＋ v1.186 簡単棚卸し・印刷調整版';
 
@@ -1200,7 +1200,7 @@ seikaRpcLayer("v192-出庫履歴の予備",async function(name,args){
   catch(error){return await v192OutboundHistoryFallback(args)}
 });
 window.v188Start=v188Start;window.v188StartBoth=v188StartBoth;window.v188Repair=v188Repair;window.v188Print=v188Print;window.v188CountPage=v188CountPage;window.v188Save=v188Save;window.v188ImportLive=v188ImportLive;window.v188Confirm=v188Confirm;window.v188DownloadExcel=v188DownloadExcel;window.v188HistoryPage=v188HistoryPage;window.v188Home=v188Home;
-window.inventoryCountHome=v188Home;inventoryCountHome=v188Home;startInventoryCount=v188Start;downloadInventoryCountExcel=v188DownloadExcel;inventoryCountGuidePage=v188Guide;
+window.inventoryCountHome=v188Home;inventoryCountHome=v188Home;seikaLayer("startInventoryCount","03-inventory:reset:v188Start",function(...a){return v188Start.apply(this,a)});downloadInventoryCountExcel=v188DownloadExcel;inventoryCountGuidePage=v188Guide;
 /* ===== v1.192 月末棚卸しExcel：QR数量の欠落修正・入荷日の列追加・出庫先/出庫区分の廃止 ===== */
 const V192_SECTION_COLS={
   normal:{
@@ -1876,13 +1876,13 @@ seikaLayer("v1115RenderTrimming","03-inventory:v196RenderTrimmingBase",function(
 });
 
 
-const v196SaveTrimmingBase=v1115SaveTrimming;
-v1115SaveTrimming=async function(...args){
+const v196SaveTrimmingBase=seikaLayerCurrent("v1115SaveTrimming");
+seikaLayer("v1115SaveTrimming","03-inventory:v196SaveTrimmingBase",async function(...args){
   const r=await v196SaveTrimmingBase.apply(this,args);
   v196TrimNote='';
   return r;
-};
-window.v1115SaveTrimming=v1115SaveTrimming;
+});
+
 
 function v196DailyYieldHtml(rows){
   const map=new Map();
@@ -2168,9 +2168,9 @@ seikaRpcLayer("v199-認証の再試行",async function(name,args){
 });
 
 
-const v199SelectBase=qrSelect;
-qrSelect=async function(...a){ return await v199RetryOnAuth(()=>v199SelectBase.apply(this,a)); };
-window.qrSelect=qrSelect;
+const v199SelectBase=seikaLayerCurrent("qrSelect");
+seikaLayer("qrSelect","03-inventory:v199SelectBase",async function(...a){ return await v199RetryOnAuth(()=>v199SelectBase.apply(this,a)); });
+
 
 const v199InsertBase=qrInsert;
 qrInsert=async function(...a){ return await v199RetryOnAuth(()=>v199InsertBase.apply(this,a)); };
@@ -2374,8 +2374,8 @@ seikaLayer("qrSaveLot","03-inventory:v202QrSaveLotBase",async function(){if(v202
   for(const [id,message] of checks){const el=document.getElementById(id);
    if(el&&!String(el.value||"").trim()){alert(v202Msg(message));el.focus();return}}}
  return v202QrSaveLotBase()});
-const v202SaveQualityBase=v1102SaveQuality;
-v1102SaveQuality=async function(q,supersedesId=""){if(v202Dict()){
+const v202SaveQualityBase=seikaLayerCurrent("v1102SaveQuality");
+seikaLayer("v1102SaveQuality","03-inventory:v202SaveQualityBase",async function(q,supersedesId=""){if(v202Dict()){
   const grade=document.querySelector('input[name="v1102Grade"]:checked')?.value||"",
    issues=[...document.querySelectorAll('input[name="v1102Issue"]:checked')],
    memo=document.getElementById("v1102QualityMemo")?.value.trim()||"",
@@ -2385,7 +2385,7 @@ v1102SaveQuality=async function(q,supersedesId=""){if(v202Dict()){
   if((grade==="review"||grade==="bad")&&!issues.length)return alert(v202Msg("「要確認」「不良」のときは状態を1つ以上選んでください。"));
   if(issues.some(x=>x.value==="その他")&&!memo)return alert(v202Msg("「その他」の内容をメモに入力してください。"));
   if(supersedesId&&!correction)return alert(v202Msg("訂正理由を入力してください。"))}
- return v202SaveQualityBase(q,supersedesId)};
+ return v202SaveQualityBase(q,supersedesId)});
 v202Watch();v202TranslateScreen();
 
 
@@ -2587,7 +2587,7 @@ v1113DeleteWasteHistoryRow=async function(id){
    実地検証で 201 を確認済みの REST 直書きへ退避する。            */
 (function(){
  window.v1207LastRpcError="";
- const v1207RpcSave=saveHistoryTablesNow;
+ const v1207RpcSave=seikaLayerCurrent("saveHistoryTablesNow");
 
  async function v1207RestSave(){
    const role=db&&db.role;
@@ -2600,7 +2600,7 @@ v1113DeleteWasteHistoryRow=async function(id){
    }
  }
 
- saveHistoryTablesNow=async function(){
+ seikaLayer("saveHistoryTablesNow","03-inventory:v1207RpcSave",async function(){
    try{
      await v1207RpcSave();
      window.v1207LastRpcError="";
@@ -2612,10 +2612,10 @@ v1113DeleteWasteHistoryRow=async function(id){
      await v1207RestSave();
      try{ setSyncState("保存済み","履歴を直接保存（RPCは失敗）"); }catch(_){}
    }
- };
- window.saveHistoryTablesNow=saveHistoryTablesNow;
+ });
+ 
 
- loadHistoryTablesToDb=async function(){
+ seikaLayer("loadHistoryTablesToDb","03-inventory:",async function(){
    try{
      const [records,wasteRecords,movements]=await Promise.all([
        fetchHistoryTable(HISTORY_TABLES.records),
@@ -2633,8 +2633,8 @@ v1113DeleteWasteHistoryRow=async function(id){
    try{ await saveHistoryTablesNow(); }
    catch(e){ if(typeof v1205Report==="function")v1205Report("履歴の保存",e); }
    try{ v188PersistDb(); }catch(e){}
- };
- window.loadHistoryTablesToDb=loadHistoryTablesToDb;
+ });
+ 
 })();
 
 
@@ -3291,8 +3291,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   window.v1203CancelEdit=v1203CancelEdit;
 
   /* 保存：修正中は create_trimming_job を replace_trimming_job_v1203 に差し替える */
-  const v1203SaveBase=v1115SaveTrimming;
-  v1115SaveTrimming=async function(...args){
+  const v1203SaveBase=seikaLayerCurrent("v1115SaveTrimming");
+  seikaLayer("v1115SaveTrimming","03-inventory:v1203SaveBase",async function(...args){
     if(!v1203EditId)return v1203SaveBase.apply(this,args);
     const jobId=v1203EditId;
     const row=v1203Jobs.get(jobId),job=row&&(row.job||row)||{};
@@ -3326,8 +3326,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
       '<div class="ok">日報を修正しました。単価も計算し直しています。在庫は変更していません。</div>'
       +`<button class="btn blue" style="width:100%" ${seikaEventAttrs('click','v1200DailyReportPage',[day])}>製造日報を見る</button>`
       +`<button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs('click','v1200ProductionHome',[])}>製造・歩留まりへ</button>`);
-  };
-  window.v1115SaveTrimming=v1115SaveTrimming;
+  });
+  
 
   /* 削除 */
   async function v1203DeleteJob(jobId){
@@ -3785,13 +3785,13 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
 (function(){
  const V1218_KEYS=["qrSupplierHidden","qrCooperativeHidden"];
  if(typeof cloudPayloadBase==="function"){
-   const base=cloudPayloadBase;
-   cloudPayloadBase=function(...a){
+   const base=seikaLayerCurrent("cloudPayloadBase");
+   seikaLayer("cloudPayloadBase","03-inventory:base",function(...a){
      const out=base.apply(this,a);
      for(const k of V1218_KEYS)out[k]=Array.isArray(db[k])?db[k]:[];
      return out;
-   };
-   window.cloudPayloadBase=cloudPayloadBase;
+   });
+   
  }
  if(typeof window.v188RolePayload==="function"){
    const base=seikaLayerCurrent("v188RolePayload");
@@ -4126,8 +4126,8 @@ ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.lengt
  };
  window.setSyncState=setSyncState;
 
- const baseHist=saveHistoryTablesNow;
- saveHistoryTablesNow=async function(...args){
+ const baseHist=seikaLayerCurrent("saveHistoryTablesNow");
+ seikaLayer("saveHistoryTablesNow","03-inventory:baseHist",async function(...args){
   try{
    const r=await baseHist.apply(this,args);
    if(bar.hist){bar.hist='';renderBar()}
@@ -4136,8 +4136,8 @@ ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.lengt
    bar.hist='廃棄・在庫の履歴をクラウドへ保存できていません：'+errText(e).slice(0,120);
    logError('履歴保存失敗',e);renderBar();throw e;
   }
- };
- window.saveHistoryTablesNow=saveHistoryTablesNow;
+ });
+ 
 
  async function serverIds(table,ids){
   const found=new Set();
@@ -4396,7 +4396,7 @@ for(const name of ["v188Confirm","confirmInventoryCount","reverseInventoryCount"
   if(layered){seikaLayer(name,"03-inventory:v1235SaveHistoryAfterCount",wrapped);continue}
   window[name]=wrapped;
 }
-v188Confirm=window.v188Confirm;reverseInventoryCount=window.reverseInventoryCount;
+v188Confirm=window.v188Confirm;
 /* ===== v1.199-c27 QRロット一覧：品目の絞り込みを常にサーバー側で行う ===== */
 function v1235QuoteLike(s){return '"*'+String(s||"").replace(/["\\]/g,"").replace(/[*%,()]/g,"")+'*"'}
 function v1235QrWords(raw){
@@ -5223,8 +5223,8 @@ try{
 
 /* --- ② サーバーは1回に1000件までしか返さないため、1000件を超える読み込みは分けて全部読む --- */
 const V1300_PAGE=1000;
-const v1300SelectBase=qrSelect;
-qrSelect=async function(table,query="select=*"){
+const v1300SelectBase=seikaLayerCurrent("qrSelect");
+seikaLayer("qrSelect","03-inventory:v1300SelectBase",async function(table,query="select=*"){
   const q=String(query||"");
   const m=q.match(/(?:^|&)limit=(\d+)(?:&|$)/);
   const want=m?Number(m[1]):0;
@@ -5242,8 +5242,8 @@ qrSelect=async function(table,query="select=*"){
     }
   }else rows=await v1300SelectBase(table,query);
   return rows;
-};
-window.qrSelect=qrSelect;
+});
+
 
 /* QR在庫処理の品目一覧：在庫のあるロットだけをサーバーに頼み、全部の品目を出す */
 v1156LoadQrSearchItems=async function(selectedItem='',autoSearch=false){
@@ -6011,13 +6011,13 @@ seikaLayer("qrHome","03-inventory:v1310HomeBase",async function(...a){const r=aw
 setTimeout(()=>{v1310LoadGradeSettings().then(()=>v1310InjectInboundGrades()).catch(()=>{})},1500);
 
 /* QRロットを読み込んだら、規格の数も読み込む（30秒ごと） */
-const v1310QrSelectBase=qrSelect;
-qrSelect=async function(table,query){
+const v1310QrSelectBase=seikaLayerCurrent("qrSelect");
+seikaLayer("qrSelect","03-inventory:v1310QrSelectBase",async function(table,query){
   const rows=await v1310QrSelectBase.apply(this,arguments);
   if(table==="qr_lots"&&Array.isArray(rows)&&rows.length)await v1310LoadGrades().catch(()=>{});
   return rows;
-};
-window.qrSelect=qrSelect;
+});
+
 (function(){
   const st=document.createElement("style");
   st.textContent=`.v1310GradeBox{margin-top:10px;padding:12px;border:2px solid #ca8a04;border-radius:14px;background:#fefce8}
@@ -6344,14 +6344,14 @@ window.qrSelect=qrSelect;
  }
  function stripSynced(table,rows){if(TABLES[table]&&Array.isArray(rows))for(const r of rows)if(r&&typeof r==="object")delete r.synced_at;return rows}
 
- const qrSelectBase=qrSelect;
- qrSelect=async function(table,query="select=*"){
+ const qrSelectBase=seikaLayerCurrent("qrSelect");
+ seikaLayer("qrSelect","03-inventory:qrSelectBase",async function(table,query="select=*"){
   const hit=await tryCache(table,query,false);
   if(hit)return hit;
   window.v1410Stats.network++;
   return stripSynced(table,await qrSelectBase(table,query));
- };
- window.qrSelect=qrSelect;
+ });
+ 
  const selectAllBase=seikaLayerCurrent("v163SelectAll");
  seikaLayer("v163SelectAll","03-inventory:selectAllBase",async function(table,baseQuery,pageSize=1000){
   const hit=await tryCache(table,baseQuery,true);
@@ -6423,9 +6423,9 @@ window.qrSelect=qrSelect;
 
 /* ===== c182：本社の人は石岡の在庫の履歴（在庫の記録・廃棄・在庫の動き）を使わないので、起動のときに読まない ===== */
 (function(){
- const base=loadHistoryTablesToDb;
- loadHistoryTablesToDb=async function(){if(/^hq_/.test(String(db?.role||"")))return;return base.apply(this,arguments)};
- window.loadHistoryTablesToDb=loadHistoryTablesToDb;
+ const base=seikaLayerCurrent("loadHistoryTablesToDb");
+ seikaLayer("loadHistoryTablesToDb","03-inventory:base",async function(){if(/^hq_/.test(String(db?.role||"")))return;return base.apply(this,arguments)});
+ 
 })();
 
 /* ===== c183：保存を軽くする。在庫の記録・廃棄・在庫の動きは履歴の表に別に保存しているので、

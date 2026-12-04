@@ -3055,9 +3055,9 @@ window.v135BatchCreatePage=v135BatchCreatePage;
 const c50ReadDefBase=v135ReadDefaults;
 v135ReadDefaults=function(kind){const d=c50ReadDefBase.apply(this,arguments);if(kind==="out"&&c50ShipDest(d.destination)){const r=c50Runs()[Number(document.getElementById("c50ShipRun")?.value)],day=document.getElementById("c50ShipDay")?.value||"";if(document.getElementById("c50ShipRun")?.value!==""&&r&&day)d.hqShip={run:r.name,time:r.time,day}}return d};
 window.v135ReadDefaults=v135ReadDefaults;
-const c50CreateBatchBase=v135CreateBatch;
-v135CreateBatch=async function(kind){if(kind==="out"&&c50ShipDest(document.getElementById("v135Destination")?.value)&&c50ReadShip()===false)return;return c50CreateBatchBase.apply(this,arguments)};
-window.v135CreateBatch=v135CreateBatch;
+const c50CreateBatchBase=seikaLayerCurrent("v135CreateBatch");
+seikaLayer("v135CreateBatch","04-honsha:c50CreateBatchBase",async function(kind){if(kind==="out"&&c50ShipDest(document.getElementById("v135Destination")?.value)&&c50ReadShip()===false)return;return c50CreateBatchBase.apply(this,arguments)});
+
 function c50ShipText(sh){return sh?`${sh.run}（${sh.time}着）・${sh.day}`:""}
 const c50ScanBase=v135BatchScanPage;
 v135BatchScanPage=async function(batchId,msg=""){

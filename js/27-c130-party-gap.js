@@ -69,7 +69,7 @@ function c130WrapSave(name,fields){
  const base=layered?seikaLayerCurrent(name):window[name];if(typeof base!=="function")return;
  const wrapped=async function(...a){if(!(await c130CheckParties(fields)))return;return base.apply(this,a)};
  if(layered){seikaLayer(name,"27-c130-party-gap:c130WrapSave",wrapped);return}
- window[name]=wrapped;try{if(name==="qrSaveLotEdit")qrSaveLotEdit=wrapped}catch(_){}
+ window[name]=wrapped;
 }
 c130WrapSave("qrSaveLot",[["supplier","qrSupplier"],["cooperative","qrCooperativeName"]]);
 c130WrapSave("qrSaveLotEdit",[["supplier","qrEditSupplier"],["cooperative","qrEditCooperativeName"]]);
