@@ -29,6 +29,9 @@ class C182Tests(unittest.TestCase):
         prog = """
         let db={role:'worker'};var window={};let historyTablesReady=false;
         let v188RolePayload=function(p,role){return {...p}};
+        /* c212：層のしくみ（seikaLayer）の代わり */
+        const seikaLayerCurrent=n=>{const f=eval(n);return function(...a){return f.apply(this,a)}};
+        const seikaLayer=(n,id,fn)=>{if(n==='v188RolePayload')v188RolePayload=fn;else window[n]=fn;return fn};
         """ + tail + """
         const p={records:[1],movements:[2],wasteRecords:[3],specialRecords:[4],inventoryCounts:{}};
         const out=[];

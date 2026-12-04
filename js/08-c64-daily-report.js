@@ -27,8 +27,8 @@ function c64SyncWaste(){
  if(!c64Waste.touched){const v=c64DefaultWaste();if(el.value!==v&&document.activeElement!==el)el.value=v;c64Waste.kg=v}
  else if(el.value!==c64Waste.kg&&document.activeElement!==el)el.value=c64Waste.kg;
 }
-const c64RenderBase=v1115RenderTrimming;
-v1115RenderTrimming=function(...args){
+const c64RenderBase=seikaLayerCurrent("v1115RenderTrimming");
+seikaLayer("v1115RenderTrimming","08-c64-daily-report:c64RenderBase",function(...args){
  for(const l of v1115Trimming.lots){if(l.mode!=='weight'){const a=Number(document.getElementById(`trimLotAmount_${l.id}`)?.value||l.amount||0);l.mode='weight';l.amount=a>0&&l.unitWeight>0?String(Math.round(a*l.unitWeight*100)/100):''}}
  if(!v1115Trimming.outputs.length)v1115Trimming.outputs.push({id:v1115Uuid(),name:'',itemId:'',itemName:'',mode:'weight',weight:''});
  for(const o of v1115Trimming.outputs)o.mode='weight';
@@ -42,8 +42,8 @@ v1115RenderTrimming=function(...args){
   c64SyncWaste();
  }catch(e){console.warn('[v1.199-c64]',e)}
  return r;
-};
-window.v1115RenderTrimming=v1115RenderTrimming;
+});
+
 const c64SummaryBase=v1115RefreshTrimmingSummary;
 function c64YieldNoteHtml(){const t=v1115TrimmingTotals();return t.input<=0?'<div class="small" style="color:#b45309;margin-top:6px">使用原料が未入力のため歩留まりは計算できません。上で使用原料のロットを追加し、使用量を入力してください。</div>':(t.output>t.input+0.011?'<div class="small" style="color:#0f766e;margin-top:6px">歩留まりが100%を超えています。10kg入りの原料に10kg以上入っていた場合などに起こります。実測どおりの数字のまま登録できます。</div>':'')}
 function c64SyncYieldNote(){const box=document.getElementById('trimYieldNote');if(box){const h=c64YieldNoteHtml();if(box.innerHTML!==h)box.innerHTML=h}}
