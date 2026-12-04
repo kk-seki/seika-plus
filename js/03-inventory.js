@@ -2224,15 +2224,15 @@ v139IsFurenkiWorker=function(){return!!v200WorkerLang()};
 v139IsFurenkiSelected=function(){return!!v200SelectedLang()};
 v139CanUseLanguage=function(){return!!v200Lang()};
 v139ReadFurenkiLanguage=function(){return v200Read()};
-v138T=function(value){const text=String(value??"");if(!v139CanUseLanguage())return text;const d=v200Dict();return d?(d[text]||text):text};
+seikaLayer("v138T","03-inventory:",function(value){const text=String(value??"");if(!v139CanUseLanguage())return text;const d=v200Dict();return d?(d[text]||text):text});
 v138LanguageKey=function(){const id=v200CurrentUserId();return id?v200Key(id):""};
 v138ApplyLanguage=function(language){const allow=v200Lang();if(!allow){v139ForceJapanese();return}v138Language=language===allow?allow:"ja";document.documentElement.lang=v138Language;const id=v200CurrentUserId();if(id){try{localStorage.setItem(v200Key(id),v138Language)}catch(_){}}};
-v138RestoreLanguage=function(){if(!v200WorkerLang()){v139ForceJapanese();return}v138Language=v200Read();document.documentElement.lang=v138Language};
-v138LanguageSwitchHtml=function(){const allow=v200Lang();if(!allow)return"";const btn=(code,label)=>`<button type="button" class="${v138Language===code?"on":""}" data-seika-click-action="v138SetLanguage" data-seika-click-args="${encodeURIComponent(JSON.stringify([code]))}">${label}</button>`;return`<div class="v138LangSwitch" role="group" aria-label="Language">${btn("ja",V200_LANG_LABELS.ja)}${btn(allow,V200_LANG_LABELS[allow])}</div>`};
+seikaLayer("v138RestoreLanguage","03-inventory:",function(){if(!v200WorkerLang()){v139ForceJapanese();return}v138Language=v200Read();document.documentElement.lang=v138Language});
+seikaLayer("v138LanguageSwitchHtml","03-inventory:",function(){const allow=v200Lang();if(!allow)return"";const btn=(code,label)=>`<button type="button" class="${v138Language===code?"on":""}" data-seika-click-action="v138SetLanguage" data-seika-click-args="${encodeURIComponent(JSON.stringify([code]))}">${label}</button>`;return`<div class="v138LangSwitch" role="group" aria-label="Language">${btn("ja",V200_LANG_LABELS.ja)}${btn(allow,V200_LANG_LABELS[allow])}</div>`});
 /* c135：v138SetLanguage の古い定義は、後の定義（js/03-inventory.js:2368）で置き換わって使われないため削除 */
-v138TextNode=function(node){if(!v139CanUseLanguage())return;const d=v200Dict();if(!d)return;const source=node.nodeValue,trimmed=source.trim();if(!trimmed||!d[trimmed])return;node.nodeValue=source.replace(trimmed,d[trimmed])};
+seikaLayer("v138TextNode","03-inventory:",function(node){if(!v139CanUseLanguage())return;const d=v200Dict();if(!d)return;const source=node.nodeValue,trimmed=source.trim();if(!trimmed||!d[trimmed])return;node.nodeValue=source.replace(trimmed,d[trimmed])});
 v138TranslateElement=function(el){if(!el||!v139CanUseLanguage()||!v200Dict())return;const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);nodes.forEach(v138TextNode)};
-v138TranslateScreen=function(){if(!v139CanUseLanguage()){v139ForceJapanese();return}document.documentElement.lang=v138Language;const dict=v200Dict();const common=[...document.querySelectorAll(".headAction,.title,.head .sub,#syncInfo")];common.forEach(v138TranslateElement);const screens=["login","home","qrHome","qrCreatePage","v1102QualityPage"];if(!screens.includes(currentScreen))return;const selectors=".opsLoginScreen h1,.opsLoginScreen h2,.opsLoginScreen .small,.opsLoginScreen .opsLogoSub,.homeSummary .summaryLabel,.homePrimary button,.qrCreateForm h2,.qrCreateForm .label,.qrCreateForm .small,.qrCreateForm button,.qrCreateForm .qrReadOnlyField,.qrCreateForm .notice,#v1102ProblemFields,.wrap > .notice,.wrap > .card > .label,.wrap > .card > .small,.wrap > .card > button,.wrap > .card > .grid label,.wrap > .card > .grid .box";document.querySelectorAll(selectors).forEach(v138TranslateElement);document.querySelectorAll(".qrCreateForm input[placeholder],.qrCreateForm textarea[placeholder],#v1102QualityMemo,#v1102CorrectionReason").forEach(el=>{const placeholder=el.getAttribute("placeholder");if(dict&&dict[placeholder])el.setAttribute("placeholder",dict[placeholder])});if(currentScreen==="v1102QualityPage"){const memo=document.getElementById("v1102QualityMemo"),note=V200_MEMO_NOTE[v138Language];if(memo&&note){memo.setAttribute("placeholder",note);let hint=document.getElementById("v138JapaneseMemoNote");if(!hint){hint=document.createElement("div");hint.id="v138JapaneseMemoNote";hint.className="small";hint.textContent=note;memo.insertAdjacentElement("beforebegin",hint)}else hint.textContent=note}}};
+seikaLayer("v138TranslateScreen","03-inventory:",function(){if(!v139CanUseLanguage()){v139ForceJapanese();return}document.documentElement.lang=v138Language;const dict=v200Dict();const common=[...document.querySelectorAll(".headAction,.title,.head .sub,#syncInfo")];common.forEach(v138TranslateElement);const screens=["login","home","qrHome","qrCreatePage","v1102QualityPage"];if(!screens.includes(currentScreen))return;const selectors=".opsLoginScreen h1,.opsLoginScreen h2,.opsLoginScreen .small,.opsLoginScreen .opsLogoSub,.homeSummary .summaryLabel,.homePrimary button,.qrCreateForm h2,.qrCreateForm .label,.qrCreateForm .small,.qrCreateForm button,.qrCreateForm .qrReadOnlyField,.qrCreateForm .notice,#v1102ProblemFields,.wrap > .notice,.wrap > .card > .label,.wrap > .card > .small,.wrap > .card > button,.wrap > .card > .grid label,.wrap > .card > .grid .box";document.querySelectorAll(selectors).forEach(v138TranslateElement);document.querySelectorAll(".qrCreateForm input[placeholder],.qrCreateForm textarea[placeholder],#v1102QualityMemo,#v1102CorrectionReason").forEach(el=>{const placeholder=el.getAttribute("placeholder");if(dict&&dict[placeholder])el.setAttribute("placeholder",dict[placeholder])});if(currentScreen==="v1102QualityPage"){const memo=document.getElementById("v1102QualityMemo"),note=V200_MEMO_NOTE[v138Language];if(memo&&note){memo.setAttribute("placeholder",note);let hint=document.getElementById("v138JapaneseMemoNote");if(!hint){hint=document.createElement("div");hint.id="v138JapaneseMemoNote";hint.className="small";hint.textContent=note;memo.insertAdjacentElement("beforebegin",hint)}else hint.textContent=note}}});
 v139RefreshLoginLanguageSwitch=function(){const holder=document.querySelector(".v138LoginLanguage");if(!holder)return;if(!v200SelectedLang()){holder.hidden=true;holder.innerHTML="";return}holder.hidden=false;v138Language=v200Read();document.documentElement.lang=v138Language;holder.innerHTML=v138LanguageSwitchHtml();v138TranslateScreen()};
 v139HandleLoginUserChange=function(){const selected=document.getElementById("loginUser")?.value||"";if(V200_USER_LANGS[selected]){v139RefreshLoginLanguageSwitch();return}v139ForceJapanese();login();const replacement=document.getElementById("loginUser");if(replacement)replacement.value=selected};
 const v200LoginUsersCore=v188LoginUsers;
@@ -2291,11 +2291,11 @@ function v201RubyBar(){if(!v201Lang())return;const head=document.querySelector("
 const v201LoginUsersBase=v188LoginUsers;
 v188LoginUsers=function(){const rows=v201LoginUsersBase();if(!rows.some(r=>r[0]==="hiep"))rows.push(["hiep","ヒェップ","青果社員"]);return rows};
 /* v1.138/v1.139 の切替UIは無効化し、担当者ごとに自動で言語を決める */
-v138LanguageSwitchHtml=function(){return""};
+seikaLayer("v138LanguageSwitchHtml","03-inventory:",function(){return""});
 /* c135：v138SetLanguage の古い定義は、後の定義（js/03-inventory.js:2368）で置き換わって使われないため削除 */
-v138TranslateScreen=function(){v201Apply()};
-v138T=function(value){const lang=v201Lang();const t=String(value==null?"":value);if(!lang)return t;return v201Text(t,lang)||t};
-v138RestoreLanguage=function(){document.documentElement.lang=v201Lang()||"ja"};
+seikaLayer("v138TranslateScreen","03-inventory:",function(){v201Apply()});
+seikaLayer("v138T","03-inventory:",function(value){const lang=v201Lang();const t=String(value==null?"":value);if(!lang)return t;return v201Text(t,lang)||t});
+seikaLayer("v138RestoreLanguage","03-inventory:",function(){document.documentElement.lang=v201Lang()||"ja"});
 v138RestoreLanguage();
 
 
@@ -2350,12 +2350,12 @@ window.v201Apply=v201Apply;
 document.querySelector(".v201RubyBar")?.remove();
 /* v1.138/v1.139 の言語切替UIと全文走査は使わず、担当者ごとに自動で言語を決める */
 v138Language="ja";
-v138T=function(value){return v202T(value)};
-v138TextNode=function(){};
+seikaLayer("v138T","03-inventory:",function(value){return v202T(value)});
+seikaLayer("v138TextNode","03-inventory:",function(){});
 v138TranslateElement=function(){};
-v138TranslateScreen=function(){v202TranslateScreen()};
-v138RestoreLanguage=function(){document.documentElement.lang=v202Lang()||"ja"};
-v138LanguageSwitchHtml=function(){return""};
+seikaLayer("v138TranslateScreen","03-inventory:",function(){v202TranslateScreen()});
+seikaLayer("v138RestoreLanguage","03-inventory:",function(){document.documentElement.lang=v202Lang()||"ja"});
+seikaLayer("v138LanguageSwitchHtml","03-inventory:",function(){return""});
 v138SetLanguage=function(){};
 const v202ShellBase=seikaLayerCurrent("pageShell");
 seikaLayer("pageShell","03-inventory:v202ShellBase",function(title,sub,body,opts={}){const r=v202ShellBase(title,sub,body,opts);
