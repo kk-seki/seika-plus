@@ -213,6 +213,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrCreatePage\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c207_qr_operation_lot_page_layers(self):
+        """c207：qrOperationLotPage（出庫・廃棄・実数調整の画面）も1回だけ定義。11個の層（前の版に戻す2個を含む）。画面とボタンが出る。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrOperationLotPage')")
+        self.assertEqual(len(ids), 11)
+        self.assertEqual(ids[0], "02-core:v161QrOperationLotPageCore")
+        self.assertEqual(ids.count("02-core:reset:v136QrOperationLotPageCore"), 2)
+        self.assertEqual(ids[-1], "17-c86-container-weight:opBase")
+        page.evaluate("""()=>{__T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:20,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:'2026-12-01'}]}""")
+        for kind, label in (('out', '出庫を登録'), ('waste', '廃棄を登録'), ('adjust', '実数調整を登録')):
+            page.evaluate("k=>qrOperationLotPage(k,'QK1')", kind)
+            page.wait_for_selector(f'button:has-text("{label}")')
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrOperationLotPage\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
