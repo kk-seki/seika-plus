@@ -82,15 +82,15 @@ seikaRpcLayer("c52-規格別のまとめ出庫",async function(name,args){
  return c52RpcBase(name,args);
 });
 
-const c52ReviewBase=v135BatchReviewPage;
-v135BatchReviewPage=async function(batchId,msg=""){
+const c52ReviewBase=seikaLayerCurrent("v135BatchReviewPage");
+seikaLayer("v135BatchReviewPage","05-c52-qr-outbound:c52ReviewBase",async function(batchId,msg=""){
  const r=await c52ReviewBase.apply(this,arguments);
  try{const b=v135GetBatch(batchId);if(b&&b.kind==="out"&&currentScreen==="v135BatchReviewPage"&&typeof v1310LoadGrades==="function"){
   await v1310LoadGrades();
   for(const row of b.rows||[]){const inp=document.getElementById(`v135Qty_${row.id}`);if(!inp||inp.dataset.c52)continue;const g=(typeof v1310GradeRows!=="undefined"?v1310GradeRows:[]).filter(x=>String(x.qr_key)===String(row.qrKey)&&Number(x.current_qty)>0);if(!g.length)continue;inp.dataset.c52="1";inp.insertAdjacentHTML("afterend",`<div class="small" style="color:#92400e;font-weight:800;margin-top:4px">規格別（${esc(v1310GradeText(g,true))}）：「ロット全て」のときだけ出庫できます</div>`)}
  }}catch(e){console.warn("[規格別まとめ出庫]",e)}
  return r;
-};
-window.v135BatchReviewPage=v135BatchReviewPage;
+});
+
 Object.assign(window,{c52Toggle,c52ClearPick,c52StartBulk});
 })();

@@ -1,8 +1,8 @@
 
 /* ===== v1.199-c55 QR入庫の貼り紙：行の高さを固定して最後の行（仕入先）が枠からはみ出さないようにする ===== */
 (function(){
-const c55FitBase=qrFitPosterText;
-qrFitPosterText=function(root){
+const c55FitBase=seikaLayerCurrent("qrFitPosterText");
+seikaLayer("qrFitPosterText","06-c55-qr-poster:c55FitBase",function(root){
  for(const poster of root.querySelectorAll(".pdfPoster")){
   const left=poster.querySelector(".posterLeft"),rows=poster.querySelector(".posterRows"),brand=poster.querySelector(".posterBrand");
   if(!left||!rows)continue;
@@ -21,6 +21,6 @@ qrFitPosterText=function(root){
   if(lab){let size=parseFloat(getComputedStyle(lab).fontSize)||40;for(let i=0;i<40&&size>14&&lab.scrollHeight>r.clientHeight;i++){size-=2;lab.style.fontSize=size+"px"}}
   if(val){let size=parseFloat(getComputedStyle(val).fontSize)||40;for(let i=0;i<60&&size>14&&(val.offsetHeight>r.clientHeight||val.scrollHeight>val.clientHeight+size*0.35||r.scrollHeight>r.clientHeight+size*0.35);i++){size-=2;val.style.fontSize=size+"px"}}
  }
-};
-window.qrFitPosterText=qrFitPosterText;
+});
+
 })();

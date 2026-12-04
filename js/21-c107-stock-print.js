@@ -141,7 +141,7 @@ window.c107StockPrintHtml=function(group,qr,now=new Date()){
   return{html:c107Page(inner,vars,scale,location.origin+location.pathname,false),rows,scale,title};
 };
 
-window.printInventorySheet=async function(group){
+seikaLayer("printInventorySheet","21-c107-stock-print:",async function(group){
   const w=window.open('','_blank');
   if(!w){alert('印刷画面を開けませんでした。ポップアップ許可を確認してください。');return}
   w.document.open();w.document.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>在庫表</title></head><body style="font:16px sans-serif;padding:16px">在庫表を準備しています…</body></html>');w.document.close();
@@ -154,7 +154,7 @@ window.printInventorySheet=async function(group){
   }
   const built=window.c107StockPrintHtml(group,qr);
   w.document.open();w.document.write(built.html);w.document.close();
-};
+});
 {
   const section={title:'在庫表を印刷する',where:'在庫表 → 印刷用チェック表',
     steps:['在庫表の画面で「第2冷蔵庫＋片岡在庫を印刷」または「第3冷蔵庫を印刷」を押します。','在庫がある品目だけが、左右2ブロックでA4横1枚に出ます。','QR在庫は「QR在庫」の欄にまとめて、kgで出ます。印刷した日の列に印刷時点の在庫が入ります。','PCの印刷画面からA4・横向きで印刷します。'],

@@ -160,13 +160,13 @@ async function c163StartCamera(){
 
 /* QR出庫履歴のカードに「石岡の在庫に戻す」 */
 try{
- const cardsBase=v1144OutboundCards;
+ const cardsBase=seikaLayerCurrent("v1144OutboundCards");
  const ok=r=>canReturn()&&!r?.is_cancelled&&!r?.cancelled_at&&String(r?.movement_type||"出庫")==="出庫"&&!NO_RETURN.includes(String(r?.destination||"").trim())&&!!r?.qr_key;
- v1144OutboundCards=function(rows){
+ seikaLayer("v1144OutboundCards","37-c163-returns:cardsBase",function(rows){
   const html=cardsBase.apply(this,arguments);let i=0;
   return html.replace(/<\/article>/g,end=>{const r=rows[i++];return ok(r)?`<button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c163ReturnsPage",[{key:r.qr_key}])}>返品を石岡の在庫に戻す</button>${end}`:end});
- };
- window.v1144OutboundCards=v1144OutboundCards;
+ });
+ 
 }catch(e){}
 
 /* QR在庫管理のホームにボタン */

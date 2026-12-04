@@ -40,7 +40,7 @@ function seikaLoginOnEnter(event){if(event?.key==="Enter")doLogin()}
 function seikaCloseLoginFeature(){document.getElementById("loginFeatureModal")?.remove();document.getElementById("loginUser")?.focus()}
 function seikaStopLotCameraAndReturn(kind){return qrStopActiveCamera("lot").finally(()=>qrOperationSelectPage(kind))}
 function seikaStopCountCameraAndReturn(id){return qrStopActiveCamera("count").finally(()=>inventoryCountPage(id))}
-function qrFitPosterText(root){
+function seikaBase_qrFitPosterText(root){
   root.querySelectorAll(".posterValue").forEach(el=>{
     const wrap=el.classList.contains("item")||el.classList.contains("supplier");
     if(!wrap){el.style.whiteSpace="nowrap";el.style.overflowWrap="normal";el.style.lineHeight="1.12"}
@@ -48,12 +48,12 @@ function qrFitPosterText(root){
     const over=()=>wrap?el.scrollHeight>el.clientHeight+size*0.35:el.scrollWidth>el.clientWidth+1;
     for(let i=0;i<60&&size>16&&over();i++){size-=2;el.style.fontSize=size+"px"}
   });
-}
+};function qrFitPosterText(...a){return seikaLayerCall("qrFitPosterText",this,a)}
 function seikaQrSelectLot(kind,key){return kind==="detail"?qrScannedLotActionPage(key):qrOperationLotPage(kind,key)}
 function seikaQrLotFilter(){return qrLotListPage(document.getElementById("qrLotItemFilter")?.value||"",document.getElementById("qrLotSortOrder")?.value||"newest",document.getElementById("qrLotStockFilter")?.value||"inStock",100,!!qrLotListState.alertOnly)}
 function seikaQrLotSort(limit){return qrLotListPage(document.getElementById("qrLotItemFilter")?.value||"",document.getElementById("qrLotSortOrder")?.value||"newest",document.getElementById("qrLotStockFilter")?.value||"inStock",limit,!!qrLotListState.alertOnly)}
 function seikaCountInput(id,lineId){return countInputValue(countSession(id),lineId)}
-function seikaInventoryField(index,lineIndex,field,value){const line=formState[index]?.lines?.[lineIndex];if(!line)return;line[field]=value;renderInventory(lastMessage)}
+function seikaBase_seikaInventoryField(index,lineIndex,field,value){const line=formState[index]?.lines?.[lineIndex];if(!line)return;line[field]=value;renderInventory(lastMessage)};function seikaInventoryField(...a){return seikaLayerCall("seikaInventoryField",this,a)}
 function seikaInventoryRemoveLine(index,lineIndex){if(!formState[index]?.lines)return;formState[index].lines.splice(lineIndex,1);renderInventory(lastMessage)}
 function seikaInventoryAddLine(index,detail){if(!formState[index]?.lines)return;formState[index].lines.push(detail?{detail:true,id:newId(),spec:"",origin:"",qty:""}:{pack:"",cases:""});renderInventory(lastMessage)}
 function seikaToggleItemSpec(checked){const box=document.getElementById("itemSpecBox");if(box)box.style.display=checked?"block":"none"}

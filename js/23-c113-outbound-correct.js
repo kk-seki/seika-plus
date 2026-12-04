@@ -7,12 +7,12 @@ const number=v=>{if(String(v??'').trim()==='')return null;const n=Number(v);retu
 const day=v=>{const d=new Date(v);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(d):''};
 const allowed=r=>canCorrect()&&r?.movement_type!=='取消'&&DESTS.includes(r?.destination)&&!r?.is_cancelled&&!r?.cancelled_at&&!r?.reversed_operation_id&&!!r?.operation_id&&day(r.occurred_at||r.created_at)===day(new Date());
 const errorText=e=>{const s=String(e?.message||e||'');return /PGRST202|Could not find the function/i.test(s)?'訂正の準備（SQL 043）がまだ実行されていません。管理者に連絡してください。':s||'保存できませんでした。'};
-const cardsBase=v1144OutboundCards;
-v1144OutboundCards=function(rows){
+const cardsBase=seikaLayerCurrent("v1144OutboundCards");
+seikaLayer("v1144OutboundCards","23-c113-outbound-correct:cardsBase",function(rows){
   const html=cardsBase.apply(this,arguments);let i=0;
   return html.replace(/<\/article>/g,end=>{const r=rows[i++];return allowed(r)?`<button class="btn orange" style="width:100%;margin-top:8px" ${seikaEventAttrs('click','c113CorrectPage',[r.operation_id])}>数を訂正</button>${end}`:end});
-};
-window.v1144OutboundCards=v1144OutboundCards;
+});
+
 async function c113CorrectPage(op){
   if(!canCorrect())return alert('出庫数の訂正は管理者・青果社員のみです。');
   if(busy)return;
@@ -78,15 +78,15 @@ async function c113Save(){
     if(box)box.textContent=errorText(e);else alert(`出庫数の訂正は保存済みですが、履歴の表示に失敗しました。${errorText(e)}`);
   }finally{busy=false;controls.forEach(x=>x.disabled=false)}
 }
-const cancelBase=v1231CancelLatest;
-v1231CancelLatest=async function(q,id){
+const cancelBase=seikaLayerCurrent("v1231CancelLatest");
+seikaLayer("v1231CancelLatest","23-c113-outbound-correct:cancelBase",async function(q,id){
   try{
     const r=(await qrSelect('qr_lot_movements',`select=operation_meta&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
     if(r?.operation_meta?.outbound_correction_operation_id)return alert('出庫数訂正で作成した出庫は、通常の取消では取り消せません。出庫履歴の「数を訂正」から正しい数を入れてください。');
   }catch(e){return alert(errorText(e))}
   return cancelBase.apply(this,arguments);
-};
-window.v1231CancelLatest=v1231CancelLatest;
+});
+
 const guide={title:'埼玉・深谷へのQR出庫数を訂正する',where:'ホーム → QR出庫履歴 → 該当の出庫 →「数を訂正」',
   steps:['管理者・青果社員は、埼玉・深谷へ出庫した当日の行から「数を訂正」を押します。','訂正後の出庫数を入れます。0にすると出庫を全部取り消します。','規格別ロットは全規格を0を含めて入力し、合計を出庫数に合わせます。大型容器は訂正後の総重量も入力します（0の場合は不要）。入数は元の出庫から引き継ぎます。','確認して保存します。訂正後の出庫も「数を訂正」から再訂正できます。'],
   check:'出庫履歴の数量と在庫数、伝票の数量が正しいことを確認します。印刷済みの伝票は訂正後に作り直してください。',

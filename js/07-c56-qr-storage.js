@@ -26,8 +26,8 @@ async function c56GuessFromHistory(onlyEmpty=true){
   const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(!best)return r;obj.storage=best[0];obj.storageGuess=true;n++;return obj});
  db.c56StorageGuessed=true;if(n)save();return n}
 async function c56Regess(){const n=await c56GuessFromHistory(true);qrManagedItemsPage(n?`過去の入庫から ${n}品目に仮の保管場所を入れました。確認してください`:"仮に入れられる品目はありませんでした（過去の入庫がない品目は「未設定」のままです）")}
-const c56ManagedBase=window.qrManagedItemsPage;
-window.qrManagedItemsPage=async function(msg=""){
+const c56ManagedBase=seikaLayerCurrent("qrManagedItemsPage");
+seikaLayer("qrManagedItemsPage","07-c56-qr-storage:c56ManagedBase",async function(msg=""){
  qrEnsureMasters();
  if(canQrOperate()&&!qrManagedItemList().some(r=>r&&typeof r==="object"&&r.storage)&&!sessionStorage.getItem("c56Guessed")){sessionStorage.setItem("c56Guessed","1");const n=await c56GuessFromHistory(true);if(n)msg=`過去の入庫で一番多い保管場所を、${n}品目に仮に入れました。「仮」の表示がある品目を確認してください。`+(msg?` ${msg}`:"")}
  const r=await c56ManagedBase.call(this,msg);
@@ -39,8 +39,8 @@ window.qrManagedItemsPage=async function(msg=""){
   if(first&&!document.getElementById("c56GuessCard"))first.insertAdjacentHTML("beforebegin",`<div id="c56GuessCard" class="card notice"><b>いつもの保管場所</b><div class="small">品目ごとに決めておくと、QR入庫で品目を選んだときに保管場所が自動で入ります。「仮」は過去の入庫で一番多かった保管場所です。選び直すと「仮」が消えます。</div><button class="btn btn2" style="margin-top:8px" ${seikaEventAttrs("click","c56Regess",[])}>未設定の品目に、過去の入庫から仮に入れる</button></div>`);
  }catch(e){console.warn("[保管場所設定]",e)}
  return r;
-};
-try{qrManagedItemsPage=window.qrManagedItemsPage}catch(e){}
+});
+try{}catch(e){}
 function c56SetStorageFromSelect(i){const el=document.getElementById(`c56Loc_${i}`);c56SetStorage(i,el?el.value:"")}
 Object.assign(window,{c56SetStorageFromSelect,c56Regess,c56ApplyStorage});
 /* Android：横向きの貼り紙を、縦向きの紙に90度回して入れる（iPhone・PCは今のまま） */

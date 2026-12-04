@@ -51,9 +51,9 @@ v1115RefreshTrimmingSummary=function(...args){const r=c64SummaryBase.apply(this,
 window.v1115RefreshTrimmingSummary=v1115RefreshTrimmingSummary;
 document.addEventListener('input',e=>{const id=String(e.target&&e.target.id||'');if(/^trim(LotAmount|OutWeight|OutQty|OutUnit)_/.test(id))setTimeout(()=>{c64SyncWaste();c64SyncYieldNote()},0)});
 document.addEventListener('change',e=>{const id=String(e.target&&e.target.id||'');if(/^trim(LotMode|OutMode)_/.test(id))setTimeout(c64SyncWaste,0)});
-const c64ResetBase=v1115TrimmingReset;
-v1115TrimmingReset=function(...args){c64Waste={kg:'',touched:false};return c64ResetBase.apply(this,args)};
-window.v1115TrimmingReset=v1115TrimmingReset;
+const c64ResetBase=seikaLayerCurrent("v1115TrimmingReset");
+seikaLayer("v1115TrimmingReset","08-c64-daily-report:c64ResetBase",function(...args){c64Waste={kg:'',touched:false};return c64ResetBase.apply(this,args)});
+
 
 const c64SaveBase=seikaLayerCurrent("v1115SaveTrimming");
 seikaLayer("v1115SaveTrimming","08-c64-daily-report:c64SaveBase",async function(...args){
@@ -104,8 +104,8 @@ function c64TrimRow(x){
  const weight=Number(x.weight||0),price=x.purchase_price_yen_per_kg===null||x.purchase_price_yen_per_kg===undefined?0:Number(x.purchase_price_yen_per_kg),amount=x.waste_amount_yen===null||x.waste_amount_yen===undefined?null:Number(x.waste_amount_yen);
  return {...x,id:`trim:${x.source_id}`,source:'trim',sourceId:String(x.source_id||''),source_id:String(x.source_id||''),jobId:String(x.job_id||''),date:x.date||'',itemName:x.item_name||'',qty:weight,weight,sourceQty:weight,unit:'kg',unitPrice:price,amount,origin:x.origin||'',supplier:x.supplier||'',reason:'トリミング',memo:['製造日報から自動',x.memo||''].filter(Boolean).join(' / '),user:x.user_name||'',lotNo:x.lot_no||'',qrKey:x.qr_key||'',priceMatchType:x.price_match_type||'未計算',priceMatchReason:x.price_match_reason||'',createdAt:x.occurred_at||'',isQrWaste:false};
 }
-const c64LoadBase=v1144LoadUnifiedWaste;
-v1144LoadUnifiedWaste=async function(from,to){
+const c64LoadBase=seikaLayerCurrent("v1144LoadUnifiedWaste");
+seikaLayer("v1144LoadUnifiedWaste","08-c64-daily-report:c64LoadBase",async function(from,to){
  const skip=c64SkipTrimOnce;c64SkipTrimOnce=false;
  const r=await c64LoadBase.apply(this,arguments);
  if(skip)return r;
@@ -117,21 +117,21 @@ v1144LoadUnifiedWaste=async function(from,to){
   v1144QrWasteCache={...v1144QrWasteCache,rows:v1144DedupeWasteRows([...(v1144QrWasteCache.rows||[]).filter(x=>x.source!=='trim'),...add])};
  }catch(e){console.warn('[トリミング廃棄の取得]',e)}
  return r;
-};
-window.v1144LoadUnifiedWaste=v1144LoadUnifiedWaste;
+});
+
 if(typeof v1162AutoApplyVisibleWastePrices==='function'){
- const c64AutoBase=v1162AutoApplyVisibleWastePrices;
- v1162AutoApplyVisibleWastePrices=async function(...args){c64SkipTrimOnce=true;try{return await c64AutoBase.apply(this,args)}finally{c64SkipTrimOnce=false}};
- window.v1162AutoApplyVisibleWastePrices=v1162AutoApplyVisibleWastePrices;
+ const c64AutoBase=seikaLayerCurrent("v1162AutoApplyVisibleWastePrices");
+ seikaLayer("v1162AutoApplyVisibleWastePrices","08-c64-daily-report:c64AutoBase",async function(...args){c64SkipTrimOnce=true;try{return await c64AutoBase.apply(this,args)}finally{c64SkipTrimOnce=false}});
+ 
 }
 
-const c64WasteEntryBase=wasteEntryPage;
-wasteEntryPage=function(...args){
+const c64WasteEntryBase=seikaLayerCurrent("wasteEntryPage");
+seikaLayer("wasteEntryPage","08-c64-daily-report:c64WasteEntryBase",function(...args){
  const r=c64WasteEntryBase.apply(this,args);
  try{if(currentScreen==='wasteEntryPage'&&!document.getElementById('c64TrimNotice')){const card=document.querySelector('#app .card, .card');if(card)card.insertAdjacentHTML('beforebegin','<div id="c64TrimNotice" class="notice" style="margin-bottom:10px"><b>トリミングで出た廃棄は、ここで入力しないでください。</b><div class="small">製造・歩留まりの「日報を登録」の「④ 廃棄」に入れると、廃棄一覧に「トリミング廃棄」として自動で入ります。ここでも入れると二重になります。</div></div>')}}catch(e){}
  return r;
-};
-window.wasteEntryPage=wasteEntryPage;
+});
+
 
 try{
  if(typeof V198_GUIDE_SECTIONS!=='undefined'&&V198_GUIDE_SECTIONS.trimming){

@@ -41,11 +41,11 @@ async function c130Resolve(kind,name){return c130ResolveIn(await c130Master(),ki
 
 /* 入力候補：マスタの正式名だけ（マスタが読めないときは今までどおり） */
 if(typeof v1280Candidates==="function"){
- const candBase=v1280Candidates;
- window.v1280Candidates=async function(kind,limit){
+ const candBase=seikaLayerCurrent("v1280Candidates");
+ seikaLayer("v1280Candidates","27-c130-party-gap:candBase",async function(kind,limit){
   const m=await c130Master();if(!m)return candBase.apply(this,arguments);
   return c130ActiveNames(m,kind!=="cooperative"?"supplier":"cooperative");
- };
+ });
 }
 
 /* 保存の前に、仕入先・単協名をマスタと照らし合わせる */
@@ -212,9 +212,9 @@ async function c130GapAuto(){
 document.addEventListener("change",e=>{const id=e.target?.id;if(id==="qrCertification"){e.target.dataset.c130Auto="";const nt=document.getElementById("c130GapNote");if(nt)nt.textContent=""}else if(id==="qrItemName"||id==="qrReceivedDate"||id==="qrCooperativeName"||id==="qrSupplier")c130GapAuto()},true);
 document.addEventListener("focusout",e=>{if(e.target?.id==="qrCooperativeName"||e.target?.id==="qrSupplier")c130GapAuto()},true);
 if(typeof qrUpdateCooperativeSuggestions==="function"){
- const sugBase=qrUpdateCooperativeSuggestions;
+ const sugBase=seikaLayerCurrent("qrUpdateCooperativeSuggestions");
  const sug=async function(...a){const r=await sugBase.apply(this,a);if(document.getElementById("qrCertification"))c130GapAuto();return r};
- window.qrUpdateCooperativeSuggestions=sug;try{qrUpdateCooperativeSuggestions=sug}catch(_){}
+ seikaLayer("qrUpdateCooperativeSuggestions","27-c130-party-gap:reset:sug",sug);try{seikaLayer("qrUpdateCooperativeSuggestions","27-c130-party-gap:reset:sug",sug)}catch(_){}
 }
 
 /* Excel：ひな形・読み込み */
