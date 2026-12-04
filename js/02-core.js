@@ -668,8 +668,8 @@ if(ss&&ss.userId!==db.userId)return false;return true}return restoreLoginFromSes
 if(sessionActivityInstalled)return;sessionActivityInstalled=true
 ;["click","input","keydown","touchstart"].forEach(ev=>document.addEventListener(ev,()=>touchSession(),{passive:true}))
 ;document.addEventListener("visibilitychange",()=>{if(!document.hidden)touchSession()});sessionCheckTimer=setInterval(()=>{
-if((db.userId||readSession())&&!isSessionValid()){alert("一定時間操作がなかったため、ログイン画面に戻ります。");expireSession()}},60000)}function setScreen(name,args=[]){
-currentScreen=name;currentArgs=args;if(name!=="login")touchSession()}function currentTimeLabel(){return(new Date).toLocaleString("ja-JP",{
+if((db.userId||readSession())&&!isSessionValid()){alert("一定時間操作がなかったため、ログイン画面に戻ります。");expireSession()}},60000)}function seikaBase_setScreen(name,args=[]){
+currentScreen=name;currentArgs=args;if(name!=="login")touchSession()};function setScreen(...a){return seikaLayerCall("setScreen",this,a)}function currentTimeLabel(){return(new Date).toLocaleString("ja-JP",{
 month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}function okHtml(msg){return msg?`<div class="ok flash">✅ ${esc(msg)}</div>`:""}
 function isDetailItem(it){return!!(it&&it.useSpec===true)}function detailTemplate(itemId){db.itemDetails=db.itemDetails||{}
 ;db.itemDetails[itemId]=db.itemDetails[itemId]||[];return db.itemDetails[itemId].filter(x=>x.active!==false).sort((a,b)=>(a.sort||0)-(b.sort||0))}
@@ -740,11 +740,11 @@ function seikaBase_pageShell(title,sub,body,opts={}){if(db.user&&title==="在庫
 ;const showBack=db.user&&!opts.noBack&&title!=="在庫管理";const isHomeTitle=title==="SEIKA＋"&&opts.noBack
 ;const displayTitle=title==="SEIKA＋"?'<span class="softLogoTitle"><span>SEIKA</span><span class="titleLogoPlus">＋</span></span>':title
 ;document.getElementById("app").innerHTML=`<div class="appShell ${opts.login?"loginShell":""}"><div class="head"><div class="headin"><div><div class="title">${displayTitle}</div><div class="sub">${sub||""}</div><div class="sync" id="syncInfo">${syncText()}</div></div><div class="topBtns">${db.user?`${showBack?`<button class="headAction primary" data-seika-click-action="goBack" data-seika-click-args="%5B%5D">戻る</button>`:""}${!isHomeTitle&&!showBack?`<button class="headAction primary" data-seika-click-action="home" data-seika-click-args="%5B%5D">ホーム</button>`:""}<button class="headAction" data-seika-click-action="refreshData" data-seika-click-args="%5B%5D">再読込</button><button class="headAction" data-seika-click-action="accountMenu" data-seika-click-args="%5B%5D">メニュー</button>`:""}</div></div></div><main class="wrap">${body}</main></div>`
-};function pageShell(...a){return seikaLayerCall("pageShell",this,a)}function goBack(){if(currentScreen==="qrCameraPage"||currentScreen==="qrCountCameraPage"){
+};function pageShell(...a){return seikaLayerCall("pageShell",this,a)}function seikaBase_goBack(){if(currentScreen==="qrCameraPage"||currentScreen==="qrCountCameraPage"){
 const target=currentScreen==="qrCountCameraPage"?()=>inventoryCountPage(currentArgs?.[0]):()=>qrHome();return qrStopActiveCamera().finally(target)}
 if(currentScreen==="qrLotDetail"&&v1144OutboundDetailReturn)return v1144ReturnToOutboundHistory()
 ;if(currentScreen==="qrLotDetail"&&qrLotDetailReturnsToList)return qrReturnToLotList()
-;if(currentScreen&&currentScreen.startsWith("qr")&&currentScreen!=="qrHome")return qrHome();home()}const LOGIN_FEATURE_INFO={入庫:{title:"入庫",
+;if(currentScreen&&currentScreen.startsWith("qr")&&currentScreen!=="qrHome")return qrHome();home()};function goBack(...a){return seikaLayerCall("goBack",this,a)}const LOGIN_FEATURE_INFO={入庫:{title:"入庫",
 lead:"通常在庫の当日入力・修正を行います。",points:["品目ごとに数量を入力","当日入力の修正に対応","入力後は在庫確認・在庫表へ反映"]},在庫:{title:"在庫",lead:"現在庫・適正在庫・過不足を確認します。",
 points:["冷蔵庫別・品目別に確認","不足・過多を見える化","既存の在庫確認表示は維持"]},廃棄:{title:"廃棄",lead:"廃棄数量を日別に記録します。",points:["廃棄入力・廃棄一覧に対応","単価入力・月次集計の元データ","既存の廃棄運用を維持"]},出庫:{
 title:"出庫",lead:"QRロットから出庫処理を行います。",points:["QR読取または手入力検索","ロット残数を確認して減算","履歴に出庫記録を保存"]},QR:{title:"QR",lead:"QRロット管理で入庫・出庫・廃棄・実数調整を行います。",
@@ -4403,7 +4403,7 @@ function v135DeleteBatch(batchId){const batch=v135GetBatch(batchId);if(!batch)re
 const v135QrHomeCore=seikaLayerCurrent("qrHome");seikaLayer("qrHome","02-core:v135QrHomeCore",async function(msg=''){await v135QrHomeCore(msg);if(!canQrOperate()||document.getElementById('v135QrBatchActions'))return;const host=document.querySelector('.homePrimary');if(!host)return;const held=v135CurrentPendingBatchCount();host.insertAdjacentHTML('beforeend',`<div id="v135QrBatchActions" class="card" style="grid-column:1/-1"><b>QR連続処理</b><div class="small">複数のQRを読み取り、一覧確認後に1件ずつ安全に登録します。</div><div class="grid" style="margin-top:10px"><button class="btn orange" data-seika-click-action="v135BatchCreatePage" data-seika-click-args="%5B%22out%22%5D">QR連続出庫</button><button class="btn red" data-seika-click-action="v135BatchCreatePage" data-seika-click-args="%5B%22waste%22%5D">QR連続廃棄</button><button class="btn btn2" data-seika-click-action="v135PersonalWorkPage" data-seika-click-args="%5B%5D">保留中の作業${held?`（${held}件）`:''}</button></div></div>`)});
 const v135PendingSummaryCore=v133PendingSummary;v133PendingSummary=function(){const p=v135PendingSummaryCore(),batches=v135CurrentPendingBatchCount();return{...p,batches,total:Number(p.total||0)+batches}};
 const v135DiagnosticTextCore=v200DiagnosticText;v200DiagnosticText=function(sourceScreen=''){const base=v135DiagnosticTextCore(sourceScreen);return `${base}\n本人用保留：${v135CurrentPendingBatchCount()}件（QR連続処理）`};
-const v135SetScreenCore=setScreen;setScreen=function(name,args=[]){if(currentScreen==='v135BatchScanPage'&&name!=='v135BatchScanPage')v135BatchStopCamera().catch(()=>{});return v135SetScreenCore(name,args)};
+const v135SetScreenCore=seikaLayerCurrent("setScreen");seikaLayer("setScreen","02-core:v135SetScreenCore",function(name,args=[]){if(currentScreen==='v135BatchScanPage'&&name!=='v135BatchScanPage')v135BatchStopCamera().catch(()=>{});return v135SetScreenCore(name,args)});
 window.APP_VERSION='v1.179';document.title='SEIKA＋ v1.193 週次廃棄レポート版';
 
 /* ===== v1.136 第3段階：スマートFIFO・ロス分析・品質傾向・判断支援 ===== */
@@ -4734,7 +4734,7 @@ async function v1103QualityListPage(msg="",preserve=false){const generation=++v1
 function v1140ClearQualityFilters(){++v1140QualityRequestGeneration;v1140QualityState={filters:{month:"",grade:"",item:"",buyer:"",unack:false},rows:[],total:0,scrollY:0};v1140QualityError="";v1103QualityListPage()}
 async function v1103LoadQualityList(append=false,generation=++v1140QualityRequestGeneration){if(v1103QualityLoading&&generation===v1140QualityLoadingGeneration)return;v1103QualityLoading=true;v1140QualityLoadingGeneration=generation;v1140QualityError="";const f=append?v1140QualityState.filters:v1140QualityFilters(),summary=document.getElementById("v1103QualitySummary"),offset=append?v1103QualityRows.length:0;if(!append){v1103QualityRows=[];v1103QualityTotal=0;v1140QualityState.filters={...f};v1140QualityState.scrollY=0}if(summary)summary.textContent=v138T("評価を読み込んでいます...");v1140QualitySetControlsDisabled(true);try{const ans=await callRpc("list_qr_quality_evaluations_v1103",{p_target_month:f.month?`${f.month}-01`:null,p_grade:f.grade||null,p_item_query:f.item||null,p_buyer_legacy_user_id:f.buyer||null,p_unacknowledged_only:f.unack,p_limit:50,p_offset:offset});if(generation!==v1140QualityRequestGeneration)return;const incoming=Array.isArray(ans?.evaluations)?ans.evaluations:[],known=new Set(v1103QualityRows.map(x=>x.id));v1103QualityRows=append?[...v1103QualityRows,...incoming.filter(x=>!known.has(x.id))]:incoming;v1103QualityTotal=Number.isFinite(Number(ans?.total_count))?Number(ans.total_count):v1103QualityRows.length;v1140QualityState={filters:{...f},rows:v1103QualityRows.slice(),total:v1103QualityTotal,scrollY:window.scrollY||0};v1140RenderQualityList()}catch(e){if(generation!==v1140QualityRequestGeneration)return;v1140QualityError="load_failed";v1140RenderQualityList()}finally{if(generation!==v1140QualityRequestGeneration)return;v1103QualityLoading=false;v1140QualityLoadingGeneration=0;v1140QualitySetControlsDisabled(false)}}
 function v1140OpenLotDetail(q){v1140QualityDetailReturn=currentScreen==="v1103QualityListPage";if(v1140QualityDetailReturn)v1140QualityState.scrollY=window.scrollY||0;return qrLotDetail(q)}
-const v1140GoBackCore=goBack;goBack=function(){if(currentScreen==="qrLotDetail"&&v1140QualityDetailReturn){v1140QualityDetailReturn=false;return v1103QualityListPage("",true)}return v1140GoBackCore()};
+const v1140GoBackCore=seikaLayerCurrent("goBack");seikaLayer("goBack","02-core:v1140GoBackCore",function(){if(currentScreen==="qrLotDetail"&&v1140QualityDetailReturn){v1140QualityDetailReturn=false;return v1103QualityListPage("",true)}return v1140GoBackCore()});
 const v1142QrHomeCore=seikaLayerCurrent("qrHome");seikaLayer("qrHome","02-core:v1142QrHomeCore",async function(msg=""){await v1142QrHomeCore(msg);const old=document.getElementById("v1104QrQualityArea");if(old){const entry=[...old.querySelectorAll("button")].find(x=>x.textContent.includes("品質評価一覧"));entry?.remove();if(!["buyer","admin"].includes(db.role))old.remove();else{const title=old.querySelector("h2");if(title)title.textContent="未確認の低評価";const small=old.querySelector(".small");if(small)small.textContent="担当品目の低評価を確認します。"}}});
 
 window.APP_VERSION='v1.179';
@@ -4804,8 +4804,8 @@ if(typeof v136V135CreateBatchCore==='function')v135CreateBatch=v136V135CreateBat
 function v1144RemoveFifoDom(){}
 const v1144PageShellCore=seikaLayerCurrent("pageShell");
 seikaLayer("pageShell","02-core:v1144PageShellCore",function(title,sub,body,opts={}){return v1144PageShellCore(title,sub,body,opts);});
-const v1144SetScreenCore=setScreen;
-setScreen=function(name,args=[]){return v1144SetScreenCore(name,args);};
+const v1144SetScreenCore=seikaLayerCurrent("setScreen");
+seikaLayer("setScreen","02-core:v1144SetScreenCore",function(name,args=[]){return v1144SetScreenCore(name,args);});
 /* 主要入力画面共通：モバイルで横にはみ出さず、操作ボタンは通常フロー中に隠れません。 */
 /* 品質評価カードは入庫時の担当者を明示し、旧品目担当へのフォールバックも区別します。 */
 function v1144QualityBuyerLabel(x){

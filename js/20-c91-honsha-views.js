@@ -18,7 +18,7 @@ st.textContent=`.c91BtnOutHist{background:linear-gradient(135deg,#3b82f6,#1e40af
 .c91Pl{font-size:12px;font-weight:800;color:#fff;background:#3b82f6;border-radius:6px;padding:1px 6px}.c91Ev.hq .c91Pl{background:#10b981}.c91EvBody{margin-top:4px}`;
 document.head.appendChild(st);
 const memoBase=canViewMemo;canViewMemo=function(){return memoBase.apply(this,arguments)||c91Hq()};window.canViewMemo=canViewMemo;
-const backBase=goBack;goBack=function(...a){if(currentScreen==="hqTraceView")return window.hqTraceViewBack();return backBase.apply(this,a)};window.goBack=goBack;
+const backBase=seikaLayerCurrent("goBack");seikaLayer("goBack","20-c91-honsha-views:backBase",function(...a){if(currentScreen==="hqTraceView")return window.hqTraceViewBack();return backBase.apply(this,a)});
 try{
  const sec={title:"本社のアカウントで石岡の情報を見る",where:"本社ホーム →「石岡の画面へ」",steps:["上の「石岡の画面へ」を押すと、石岡青果センターの画面（確認のみ）になります。","「在庫表」と「品目別在庫・ロット」の2つから在庫を見ます。品目別在庫・ロットでは品目の合計を見て、品目名を押すとロット一覧に進めます。そのほか、QR出庫履歴・品質評価一覧・品質レポート・在庫・出庫の分析・産地状況・市場動向メモ・仕入れ価格表を見られます。","QR出庫履歴は、出庫先と日付を選んで「表示」を押します。「ロット詳細を見る」でそのロットが開きます。","「本社の画面へ」で本社に戻ります。"],check:"",caution:"見るだけです。価格の入力、メモの書き込み、品質評価の「確認済み」、出庫・取消などはできません。"};
  const tr={title:"ロットのトレースを画面で見る",where:"本社のロットの画面 または 石岡のQRロットの画面 → いちばん下「トレースを画面で見る」",steps:["「トレースを画面で見る」を押すと、そのロットの記録が古い順に並びます。","石岡の記録は青、本社の記録は緑で出ます（石岡の入荷・出庫・廃棄、本社への移動・受け入れ・使用出庫・下処理・廃棄）。","紙が必要なときは、上の「トレース表を印刷」を押します。"],check:"いちばん上に、品目・ロットNo.・仕入先・産地・入荷日・石岡と本社の残りが出ます。",caution:"本社 下処理班・本社 荷受け担当者のアカウントでは利用できません。本社在庫のロットからでも、石岡での出庫（埼玉・深谷など）まで追えます。"};

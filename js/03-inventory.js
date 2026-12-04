@@ -2194,13 +2194,13 @@ window.v199AuthDiag=function(){
   return {mode,tokenLength:token.length,expiresAt:exp,version:window.APP_VERSION};
 };
 
-const v1200GoBackBase=goBack;
-goBack=function(){
+const v1200GoBackBase=seikaLayerCurrent("goBack");
+seikaLayer("goBack","03-inventory:v1200GoBackBase",function(){
   const s=currentScreen;
   if(s==="v1200DailyReport"||s==="yieldReport"||s==="v1200Trimming")return v1200ProductionHome();
   return v1200GoBackBase();
-};
-window.goBack=goBack;
+});
+
 const v1200TrimmingBase=trimmingPage;
 trimmingPage=function(...a){const r=v1200TrimmingBase(...a);try{setScreen("v1200Trimming",[])}catch(e){}return r};
 window.trimmingPage=trimmingPage;
@@ -2844,8 +2844,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
  let v1208Nav=[];            // [{name,args}]
  let v1208Restoring=false;   // 復元中はスタックを積まない
 
- const v1208SetScreenBase=setScreen;
- setScreen=function(name,args=[]){
+ const v1208SetScreenBase=seikaLayerCurrent("setScreen");
+ seikaLayer("setScreen","03-inventory:v1208SetScreenBase",function(name,args=[]){
    v1208SetScreenBase(name,args);
    if(v1208Restoring)return;
    if(name==="login"){v1208Nav=[];return}
@@ -2855,15 +2855,15 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
    if(last&&last.name===name)v1208Nav[v1208Nav.length-1]={name,args};
    else v1208Nav.push({name,args});
    if(v1208Nav.length>V1208_MAX)v1208Nav.splice(0,v1208Nav.length-V1208_MAX);
- };
- window.setScreen=setScreen;
+ });
+ 
 
  function v1208IsHome(n){
    return !n||n==="home"||n==="login"||n==="qrHome";
  }
 
- const v1208GoBackBase=goBack;
- goBack=function(){
+ const v1208GoBackBase=seikaLayerCurrent("goBack");
+ seikaLayer("goBack","03-inventory:v1208GoBackBase",function(){
    const s=currentScreen;
    // カメラ画面は停止処理が必要なので従来処理へ
    if(s==="qrCameraPage"||s==="qrCountCameraPage")return v1208GoBackBase();
@@ -2894,8 +2894,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
    if(r&&typeof r.finally==="function")return r.finally(()=>{v1208Restoring=false});
    setTimeout(()=>{v1208Restoring=false},0);
    return r;
- };
- window.goBack=goBack;
+ });
+ 
  window.v1208NavDepth=()=>v1208Nav.length;
 })();
 
@@ -4450,9 +4450,9 @@ async function v1241RefreshLoginUsers(render){
   finally{v1241LoginFetching=false}
 }
 (function(){
-  const baseLogin=login,baseSetScreen=setScreen;
-  setScreen=function(name,args){const r=baseSetScreen.apply(this,arguments);if(name==="login")setTimeout(()=>v1241RefreshLoginUsers(()=>baseLogin()),0);return r};
-  window.setScreen=setScreen;
+  const baseLogin=login,baseSetScreen=seikaLayerCurrent("setScreen");
+  seikaLayer("setScreen","03-inventory:baseSetScreen",function(name,args){const r=baseSetScreen.apply(this,arguments);if(name==="login")setTimeout(()=>v1241RefreshLoginUsers(()=>baseLogin()),0);return r});
+  
   if(typeof currentScreen!=="undefined"&&currentScreen==="login")v1241RefreshLoginUsers(()=>baseLogin());
 })();
 

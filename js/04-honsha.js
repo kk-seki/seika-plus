@@ -625,14 +625,14 @@ seikaLayer("qrOperationLotPage","04-honsha:hqOpLotBase",function(kind,q,...rest)
 
 /* ---- 荷受け担当者・下処理班は本社の画面だけ ---- */
 const HQ_ONLY_ALLOWED=["c117ReportPage","c117ReportList","c120SignaturePage","login","accountMenu","changePasswordPage","displaySettingsPage","v195RoleGuidePage","settings"];
-const hqSetScreenBase=setScreen;
-setScreen=function(name,args){
+const hqSetScreenBase=seikaLayerCurrent("setScreen");
+seikaLayer("setScreen","04-honsha:hqSetScreenBase",function(name,args){
  const r=hqSetScreenBase.apply(this,arguments);
  if(name!=="hqLotPage"&&name!=="hqSheetPage")hqStockClearReturn();
  try{if(db?.user&&hqOnlyHq()&&!String(name||"").startsWith("hq")&&!HQ_ONLY_ALLOWED.includes(name))setTimeout(()=>{if(currentScreen===name)hqHome("この画面は本社のアカウントでは使えません。")},0)}catch(e){}
  return r;
-};
-window.setScreen=setScreen;
+});
+
 
 /* ---- ホームの切り替え ---- */
 function hqEnsureIshiokaTop(){
@@ -653,8 +653,8 @@ seikaLayer("home","04-honsha:hqHomeBase",function(...a){
  return r;
 });
 
-const hqGoBackBase=goBack;
-goBack=function(...a){
+const hqGoBackBase=seikaLayerCurrent("goBack");
+seikaLayer("goBack","04-honsha:hqGoBackBase",function(...a){
  if(currentScreen==="hqScanPage")return hqStopReader().finally(()=>window.hqReceiveHub());
  if(currentScreen==="hqLotPage"&&hqStockReturn){const args=hqStockReturn;hqStockReturn=null;return hqStockPage(...args)}
  if(currentScreen==="hqStockPage"||currentScreen==="hqTablePage")return hqStockHub();
@@ -668,8 +668,8 @@ goBack=function(...a){
  if(hqIsHqRole()&&hqSite()==="ishioka"&&currentScreen==="qrLotListPage")return qrTotalsPage();
  if(hqIsHqRole()&&hqSite()==="ishioka"&&!String(currentScreen||"").startsWith("hq"))return home();
  return hqGoBackBase.apply(this,a);
-};
-window.goBack=goBack;
+});
+
 
 /* ---- ユーザー登録：本社の役割・初回パスワード変更 ---- */
 const HQ_ALL_ROLES=[["admin","管理者"],["worker","青果社員"],["buyer","仕入れ担当者"],["sales","営業担当者"],["clerk","事務員"],["office_viewer","総務（閲覧）"],["viewer","閲覧者（閲覧のみ）"],["hq_worker","本社社員"],["hq_clerk","本社事務"],["hq_receiver","本社 荷受け担当者"],["hq_prep","本社 下処理班"]];
@@ -925,13 +925,13 @@ window.h2Stage2=h2Stage2;
 /* ---------- 画面の切り替えで止めるもの（カメラ・自動更新） ---------- */
 function h2StopAll(){if(H2.timer){clearInterval(H2.timer);H2.timer=null}h2StopReader()}
 async function h2StopReader(){document.getElementById(H2.hintId||"")?.remove();H2.hintId="";const r=H2.reader;H2.reader=null;H2.readerScreen="";if(r){try{await r.stop()}catch(e){}try{r.clear()}catch(e){}}}
-const h2SetScreenBase=setScreen;
-setScreen=function(name,args){
+const h2SetScreenBase=seikaLayerCurrent("setScreen");
+seikaLayer("setScreen","04-honsha:h2SetScreenBase",function(name,args){
  if(H2.readerScreen&&H2.readerScreen!==name)h2StopReader();
  if(H2.timer&&H2.timerScreen!==name){clearInterval(H2.timer);H2.timer=null}
  return h2SetScreenBase.apply(this,arguments);
-};
-window.setScreen=setScreen;
+});
+
 function h2Every(ms,fn){if(H2.timer)clearInterval(H2.timer);H2.timerScreen=currentScreen;H2.timer=setInterval(()=>{if(currentScreen!==H2.timerScreen){clearInterval(H2.timer);H2.timer=null;return}fn()},ms)}
 const H2_EXPECT={staff:{t:"いま読むもの：スタッフのQR（自分の名前）",c:"#0b5cad",n:"スタッフ（人の名前）のQR"},material:{t:"いま読むもの：原料の貼り紙のQR",c:"#1b7f3b",n:"原料の貼り紙のQR"},op:{t:"いま読むもの：操作用のQR",c:"#8a4b00",n:"操作用のQR"}};
 function h2QrKind(k){if(/^HQST-/i.test(k))return"staff";if(window.__h2&&typeof window.__h2.opOf==="function"&&window.__h2.opOf(k))return"op";return"material"}
@@ -2663,8 +2663,8 @@ window.hqHome=hqHome;
 const BACK={hqPrepNew:()=>hqPrepHome(),hqOpScanPage:()=>hqPrepHome(),hqWorkPage:()=>h2CanBoss()?hqPrepCheckPage():hqPrepHome(),hqPrepHome:()=>home(),hqPrepConfirmPage:()=>hqPrepCheckPage(),
  hqPrepCheckPage:()=>home(),hqPrepMasterPage:()=>home(),hqStaffPage:()=>home(),hqStaffPrintPage:()=>hqStaffPage(),hqTaskPlacePage:()=>hqStaffPage(),hqWorkTimePage:()=>h2CanBoss()?hqStaffPage():home(),
  hqWastePage:()=>h2CanRaw()?hqOperationsHub():hqRecordsHub(),hqPricePage:()=>hqRecordsHub(),hqYieldPage:()=>home(),hqQualityPage:()=>hqRecordsHub(),hqExcelPage:()=>hqRecordsHub(),hqUsagePage:()=>hqRecordsHub(),hqStocktakePage:()=>hqOperationsHub(),hqStocktakeEdit:()=>hqStocktakePage()};
-const backBase=goBack;
-goBack=function(...a){const f=BACK[currentScreen];if(f){h2StopReader();return f()}return backBase.apply(this,a)};window.goBack=goBack;
+const backBase=seikaLayerCurrent("goBack");
+seikaLayer("goBack","04-honsha:backBase",function(...a){const f=BACK[currentScreen];if(f){h2StopReader();return f()}return backBase.apply(this,a)});
 
 /* 石岡ホーム：本社で受け入れたときの数量の差（管理者・青果社員）と、本社の品質評価の確認待ち（担当の仕入れ担当者） */
 async function h2IshiokaNotice(){
