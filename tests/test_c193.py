@@ -195,6 +195,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrSaveLot\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c206_qr_create_page_layers(self):
+        """c206：qrCreatePage（QR入庫の画面）も1回だけ定義し、9個の上書きを層として登録。画面が開き、入力欄がそろう。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrCreatePage')")
+        self.assertEqual(len(ids), 9)
+        self.assertEqual(ids[0], "02-core:v1111QrCreatePageCore")
+        self.assertEqual(ids[-1], "07-c56-qr-storage:c56CreateBase")
+        page.evaluate("()=>qrCreatePage()")
+        page.wait_for_selector('#qrItemName')
+        for sel in ('#qrReceivedDate', '#qrPurchaseStaff', '#qrContainerType', '#qrQty', '#qrSupplier', '#qrOrigin'):
+            self.assertEqual(page.locator(sel).count(), 1, sel)
+        self.assertEqual(page.evaluate("()=>currentScreen"), "qrCreatePage")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrCreatePage\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -13,9 +13,9 @@ function c56ApplyStorage(){
 const c56FillBase=window.qrAutoFillStaff;
 window.qrAutoFillStaff=function(){const r=c56FillBase?.apply(this,arguments);try{c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r};
 try{qrAutoFillStaff=window.qrAutoFillStaff}catch(e){}
-const c56CreateBase=window.qrCreatePage;
-window.qrCreatePage=async function(){const r=await c56CreateBase.apply(this,arguments);try{const item=document.getElementById("qrItemName");if(item&&!item.dataset.c56){item.dataset.c56="1";["input","change"].forEach(t=>item.addEventListener(t,c56ApplyStorage))}c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r};
-try{qrCreatePage=window.qrCreatePage}catch(e){}
+const c56CreateBase=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","07-c56-qr-storage:c56CreateBase",async function(){const r=await c56CreateBase.apply(this,arguments);try{const item=document.getElementById("qrItemName");if(item&&!item.dataset.c56){item.dataset.c56="1";["input","change"].forEach(t=>item.addEventListener(t,c56ApplyStorage))}c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r});
+try{}catch(e){}
 function c56SetStorage(i,v){if(!canQrOperate())return alert("設定権限がありません");qrEnsureMasters();const list=db.qrManagedItems;let r=list[i];if(r===undefined)return;
  if(typeof r==="string")r={name:r,match:"exact",aliases:[]};r={...r};if(QR_STORAGE_LOCATIONS.includes(v))r.storage=v;else delete r.storage;r.storageGuess=false;list[i]=r;save();
  const n=document.getElementById(`c56Guess_${i}`);if(n)n.remove()}
