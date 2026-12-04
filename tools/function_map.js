@@ -53,7 +53,8 @@ const fi=Object.fromEntries(order.map((f,i)=>[f,i]));
 const key=d=>fi[d.f]*1e9+d.start, rkey=r=>fi[r.f]*1e9+r.pos;
 const dead=[],rows=[];
 /* 読み込み時に呼ばれる関数から、たどって呼ばれる名前（同じファイルの中で、置き換えより前） */
-function reach(names){const seen=new Set,st=[...names];while(st.length){const n=st.pop();if(seen.has(n))continue;seen.add(n);for(const x of refs[n]||[])if(!seen.has(x))st.push(x)}return seen}
+/* c214：層にまとめた関数 f の元の処理は seikaBase_f という名前なので、f に届いたら seikaBase_f の中身にも届くとみなす */
+function reach(names){const seen=new Set,st=[...names];while(st.length){const n=st.pop();if(seen.has(n))continue;seen.add(n);for(const x of [...(refs[n]||[]),...(refs['seikaBase_'+n]||[])])if(!seen.has(x))st.push(x)}return seen}
 for(const [name,list] of Object.entries(defs)){
  if(list.length<2)continue;list.sort((a,b)=>key(a)-key(b));
  const rd=(reads[name]||[]).map(rkey).sort((a,b)=>a-b);

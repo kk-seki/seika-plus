@@ -34,8 +34,8 @@ async function c74ForwardedText(){
  }
  return parts.join('\n');
 }
-const c74Base=makeLineCopyText;
-makeLineCopyText=async function(){return (await c74Base())+(await c74ForwardedText())};
+const c74Base=seikaLayerCurrent("makeLineCopyText");
+seikaLayer("makeLineCopyText","12-c74-stock-copy:c74Base",async function(){return (await c74Base())+(await c74ForwardedText())});
 try{
  const sec={title:'在庫報告コピー（先送り済み）',where:'ホーム →「在庫報告コピー」（在庫入力のあとに自動で開くこともあります）',
   steps:['過多品目・不足品目の下に、「■ 先送り済み（翌日分）」が自動で入ります。','その日にQR出庫で「翌日分先送り」を選んで、本社・埼玉・深谷・荻沼へ出庫した分を、出庫先ごと・品目ごとにまとめます。','数量はケース数などの単位と重さ（kg）です。重さが分からないものは数量だけです。','先送りがない出庫先は書きません。1件もない日は「■ 先送り済み（翌日分）なし」と出ます。'],

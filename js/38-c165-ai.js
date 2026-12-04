@@ -135,9 +135,9 @@ async function c165PhotoPicked(input){
  }catch(e){if(msg)msg.textContent=msgOf(e)}
 }
 try{
- const qBase=v1102QualityPage;
- v1102QualityPage=function(q,supersedesId=""){const r=qBase.apply(this,arguments);photoItem="";try{qrFindLot(q).then(l=>{photoItem=l?.item_name||""}).catch(()=>{})}catch(_){}setTimeout(()=>c165InjectQuality(),0);return r};
- window.v1102QualityPage=v1102QualityPage;
+ const qBase=seikaLayerCurrent("v1102QualityPage");
+ seikaLayer("v1102QualityPage","38-c165-ai:qBase",function(q,supersedesId=""){const r=qBase.apply(this,arguments);photoItem="";try{qrFindLot(q).then(l=>{photoItem=l?.item_name||""}).catch(()=>{})}catch(_){}setTimeout(()=>c165InjectQuality(),0);return r});
+ 
 }catch(e){}
 
 /* ---------- ④ 帳票の読み取りの補助 ---------- */

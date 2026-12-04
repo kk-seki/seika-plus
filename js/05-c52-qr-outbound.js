@@ -3,16 +3,16 @@
 (function(){
 const c52Selected=new Map();let c52ListMode=false,c52Pending=null;
 function c52StockOf(v){return v==="outOfStock"?"outOfStock":v==="all"?"all":"inStock"}
-const c52CardBase=qrLotCard;
-qrLotCard=function(l){
+const c52CardBase=seikaLayerCurrent("qrLotCard");
+seikaLayer("qrLotCard","05-c52-qr-outbound:c52CardBase",function(l){
  const html=c52CardBase.apply(this,arguments);
  if(!c52ListMode||!l||!l.qr_key||!(Number(l.current_qty??0)>0))return html;
  const i=html.indexOf(">");if(i<0)return html;
  const k=String(l.qr_key),on=c52Selected.has(k);
  const box=`<label class="c52Pick" style="display:flex;align-items:center;gap:8px;margin:-2px 0 8px;padding:6px 8px;border:2px dashed #0f766e;border-radius:10px;background:#f0fdfa;font-weight:800;cursor:pointer"><input type="checkbox" class="c52Chk" value="${esc(k)}" ${on?"checked":""} style="width:24px;height:24px" ${seikaEventAttrs("change","c52Toggle",[k,String(l.item_name||""),String(l.lot_no||"")])}>まとめて出庫に入れる</label>`;
  return html.slice(0,i+1)+box+html.slice(i+1);
-};
-window.qrLotCard=qrLotCard;
+});
+
 function c52BarHtml(){
  const n=c52Selected.size,names=[...new Set([...c52Selected.values()].map(v=>v.item))].join("・");
  return `<div class="small" style="font-weight:800">選んだロット：${n}件${n?`（${esc(names)}）`:""}</div><div class="row" style="margin-top:6px"><button class="btn green" ${n?"":"disabled"} ${seikaEventAttrs("click","c52StartBulk",[])}>選んだロットをまとめて出庫</button><button class="btn btn2" ${n?"":"disabled"} ${seikaEventAttrs("click","c52ClearPick",[])}>選択を外す</button></div>`;
@@ -20,8 +20,8 @@ function c52BarHtml(){
 function c52RefreshBar(){const b=document.getElementById("c52Bar");if(b)b.innerHTML=c52BarHtml()}
 function c52Toggle(k,item,lotNo){const el=[...document.querySelectorAll(".c52Chk")].find(x=>x.value===k);if(el&&el.checked)c52Selected.set(k,{item,lotNo});else c52Selected.delete(k);c52RefreshBar()}
 function c52ClearPick(){c52Selected.clear();document.querySelectorAll(".c52Chk").forEach(x=>x.checked=false);c52RefreshBar()}
-const c52ListBase=qrLotListPage;
-qrLotListPage=async function(...args){
+const c52ListBase=seikaLayerCurrent("qrLotListPage");
+seikaLayer("qrLotListPage","05-c52-qr-outbound:c52ListBase",async function(...args){
  const mode=c52StockOf(args[2]??"inStock")==="inStock"&&typeof canQrOperate==="function"&&canQrOperate();
  c52ListMode=mode;
  let r;try{r=await c52ListBase.apply(this,args)}finally{c52ListMode=false}
@@ -30,8 +30,8 @@ qrLotListPage=async function(...args){
   if(host)host.insertAdjacentHTML("beforeend",`<div id="c52Bar" class="card" style="position:sticky;bottom:0;z-index:5;border:2px solid #0f766e">${c52BarHtml()}</div>`);
  }}catch(e){console.warn("[まとめて出庫]",e)}
  return r;
-};
-window.qrLotListPage=qrLotListPage;
+});
+
 async function c52StartBulk(){
  if(!c52Selected.size)return alert("ロットを選んでください");
  if(!canQrOperate())return alert("QR在庫の更新権限がありません。");

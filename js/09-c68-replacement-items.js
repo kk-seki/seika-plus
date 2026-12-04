@@ -47,9 +47,9 @@ v1200ProductionHome=function(...args){
  return r;
 };
 window.v1200ProductionHome=v1200ProductionHome;
-const trimBase=trimmingPage;
-trimmingPage=function(...args){if(window.c68ResetCands)window.c68ResetCands();return trimBase.apply(this,args)};
-window.trimmingPage=trimmingPage;
+const trimBase=seikaLayerCurrent("trimmingPage");
+seikaLayer("trimmingPage","09-c68-replacement-items:trimBase",function(...args){if(window.c68ResetCands)window.c68ResetCands();return trimBase.apply(this,args)});
+
 
 const st=document.createElement('style');
 st.textContent='.homePrimary .btn.homeBtnExchangeReg,.viewerHome .btn.homeBtnExchangeReg{background:linear-gradient(90deg,#86198f 0%,#c026d3 48%,#f0abfc 100%) !important;color:#fff !important;border-color:transparent !important}';

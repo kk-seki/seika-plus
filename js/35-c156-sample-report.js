@@ -33,11 +33,11 @@ async function c156SampleSection(){
  let plan;try{plan=await L().loadPlan(date)}catch(_){plan=null}
  return c156SampleText(date,plan);
 }
-const base=makeLineCopyText;
-makeLineCopyText=async function(){
+const base=seikaLayerCurrent("makeLineCopyText");
+seikaLayer("makeLineCopyText","35-c156-sample-report:base",async function(){
  const [text,extra]=await Promise.all([base(),L()?.loadPlan?c156SampleSection().catch(()=>""):Promise.resolve("")]);
  return text+extra;
-};
+});
 Object.assign(window,{c156SampleText,c156SampleSection});
 try{
  const sec={title:'在庫報告コピー（明日出荷のサンプル）',where:'ホーム →「在庫報告コピー」',
