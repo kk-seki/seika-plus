@@ -248,11 +248,11 @@ const base=qrNormalizeName(typeof r==="string"?r:r.name||r.item_name||""),potato
 ;return!(containsPotatoVariety&&potatoGroup)&&qrManagedItemMatches(r,name)})||null}function qrIsManagedItemName(name){
 return!!qrManagedRuleForName(name)}function qrManagedNotice(name){
 return qrIsManagedItemName(name)?'<div class="ok">QR管理対象品目です。</div>':'<div class="warn"><b>QR管理対象外のため登録できません。</b><div class="small">対象：'+esc(qrManagedItemList().map(r=>r.name).join("、"))+"</div></div>"
-}function qrAutoFillStaff(){const item=document.getElementById("qrItemName"),staff=document.getElementById("qrPurchaseStaff");if(!item||!staff)return
+}function seikaBase_qrAutoFillStaff(){const item=document.getElementById("qrItemName"),staff=document.getElementById("qrPurchaseStaff");if(!item||!staff)return
 ;const last=staff.dataset.auto||"";if(staff.value.trim()&&staff.value.trim()!==last)return;const names=qrBuyerNamesForName(item.value)
 ;staff.value=names.join("、");staff.dataset.auto=staff.value;const note=document.getElementById("qrStaffNote")
 ;if(note)note.textContent=staff.value?"品目マスタから自動入力":"担当者未登録。手入力してください。";const mn=document.getElementById("qrManagedNotice")
-;if(mn)mn.innerHTML=qrManagedNotice(item.value)}/* c135：qrMarkStaffManual の古い定義は、後の定義（js/02-core.js:5145）で置き換わって使われないため削除 */function qrContainerOptions(selected="ダンボール"){
+;if(mn)mn.innerHTML=qrManagedNotice(item.value)};function qrAutoFillStaff(...a){return seikaLayerCall("qrAutoFillStaff",this,a)}/* c135：qrMarkStaffManual の古い定義は、後の定義（js/02-core.js:5145）で置き換わって使われないため削除 */function qrContainerOptions(selected="ダンボール"){
 return QR_CONTAINER_TYPES.map(n=>`<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("")}
 function qrFixedLocationOptions(selected=""){
 return`<option value="">選択</option>`+QR_STORAGE_LOCATIONS.map(n=>`<option value="${esc(n)}" ${n===selected?"selected":""}>${esc(n)}</option>`).join("")
@@ -4783,13 +4783,13 @@ function v1144ReadPurchaseStaff(){
 const v1144QrCreatePageCore=seikaLayerCurrent("qrCreatePage");
 seikaLayer("qrCreatePage","02-core:v1144QrCreatePageCore",async function(){const result=await v1144QrCreatePageCore();v1144ReplacePurchaseStaffControl();return result;});
 /* 品目を選んだときは、従来の担当マスタ名から候補を一意に選びます。候補外の氏名を入力する余地は残しません。 */
-qrAutoFillStaff=function(){const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;
+seikaLayer("qrAutoFillStaff","02-core:",function(){const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;
   const names=qrBuyerNamesForName(item.value), candidates=v1144PurchaseStaffCandidates();
   const match=names.length===1?candidates.find(x=>x.display_name===names[0]):null;
   if(match)staff.value=match.legacy_user_id;else if(!staff.value)staff.value='';
   const note=document.getElementById('qrStaffNote');if(note)note.textContent=match?'品目担当を候補から選択しました。':'仕入れ担当者を候補から選択してください。';
   const mn=document.getElementById('qrManagedNotice');if(mn)mn.innerHTML=qrManagedNotice(item.value);
-};
+});
 /* c135：qrMarkStaffManual の古い定義は、後の定義（js/02-core.js:5145）で置き換わって使われないため削除 */
 /* FIFO関連の最終上書きを解除して、FIFO導入前の安全な出庫処理へ戻します。
    apply_qr_lot_operation は expected quantity / operation_id / 冪等性を保持します。 */
@@ -5068,7 +5068,7 @@ function v1144ReplacePurchaseStaffControl(){
   select.onchange=()=>{const note=document.getElementById('qrStaffNote');if(note)note.textContent=select.value?'選択した担当者を入庫ロットと品質評価へ連携します。':'仕入れ担当者を選択してください。';};
   old.replaceWith(select);return select;
 }
-qrAutoFillStaff=function(){
+seikaLayer("qrAutoFillStaff","02-core:",function(){
   const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;
   const itemName=String(item.value||'').trim(), changed=staff.dataset.itemName!==itemName;
   if(changed){
@@ -5077,7 +5077,7 @@ qrAutoFillStaff=function(){
     const note=document.getElementById('qrStaffNote');if(note)note.textContent=match?'品目担当を自動設定しました。必要な場合のみ変更してください。':'この品目の仕入れ担当者が未設定です。担当者を選択してから登録してください。';
   }
   const mn=document.getElementById('qrManagedNotice');if(mn)mn.innerHTML=qrManagedNotice(itemName);
-};
+});
 /* c135：qrMarkStaffManual の古い定義は、後の定義（js/02-core.js:5145）で置き換わって使われないため削除 */
 const v1144QrCreatePageBuyerFixCore=seikaLayerCurrent("qrCreatePage");
 seikaLayer("qrCreatePage","02-core:v1144QrCreatePageBuyerFixCore",async function(){
@@ -5156,14 +5156,14 @@ seikaLayer("qrSaveLot","02-core:v1144QrSaveLotBuyerFixCore",async function(){
     input.oninput=()=>{input.dataset.manual='1';}; input.onblur=()=>v1144StaffInfoFromText(input);
     old.replaceWith(input); const list=document.getElementById('qrPurchaseStaffList')||document.createElement('datalist');list.id='qrPurchaseStaffList';list.innerHTML=v1144PurchaseStaffDatalistHtml();if(!list.parentNode)document.body.appendChild(list);return input;
   };
-  window.qrAutoFillStaff=function(){
+  seikaLayer("qrAutoFillStaff","02-core:",function(){
     const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;
     const itemName=String(item.value||'').trim(); if(staff.dataset.itemName===itemName)return;
     const match=typeof v1144AutoPurchaseStaffForItemName==='function'?v1144AutoPurchaseStaffForItemName(itemName):null;
     staff.value=match?.display_name||'';staff.dataset.itemName=itemName;staff.dataset.manual='';
     const note=document.getElementById('qrStaffNote');if(note)note.textContent=match?'品目担当を自動入力しました。必要に応じて手入力で変更できます。':'担当者を手入力してください。';
     const mn=document.getElementById('qrManagedNotice');if(mn)mn.innerHTML=qrManagedNotice(itemName);
-  };
+  });
   window.qrMarkStaffManual=function(){const el=document.getElementById('qrPurchaseStaff');if(el)el.dataset.manual='1';};
   const createCore=seikaLayerCurrent("qrCreatePage");
   seikaLayer("qrCreatePage","02-core:createCore",async function(){const r=await createCore();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return r;});
