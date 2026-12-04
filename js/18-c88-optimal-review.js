@@ -2,16 +2,16 @@
 /* ===== v1.199-c88 適正在庫の見直し：担当者IDのずれを吸収／週次見直しに担当品目を全部表示／見直しの記録をサーバーに保存 ===== */
 (()=>{
 const EXTRA_ALIASES={saito_hiroaki:'saito_dai'};
-const canonicalCore=v1151CanonicalBuyerId;
-v1151CanonicalBuyerId=function(id){
+const canonicalCore=seikaLayerCurrent("v1151CanonicalBuyerId");
+seikaLayer("v1151CanonicalBuyerId","18-c88-optimal-review:canonicalCore",function(id){
   const raw=String(id||'').trim(),key=raw.toLowerCase();
   if(EXTRA_ALIASES[key])return EXTRA_ALIASES[key];
   const base=canonicalCore(raw);if(base!==raw)return base;
   const u=(db?.users||[]).find(x=>String(x?.id||'')===raw);
   if(u&&typeof v1179CanonicalStaffId==='function'){const c=v1179CanonicalStaffId(raw,u.name||'');if(c&&c!==raw)return c}
   return raw;
-};
-window.v1151CanonicalBuyerId=v1151CanonicalBuyerId;
+});
+
 
 function metaSnap(){return JSON.stringify(db.optimalStockMeta||{})}
 function changedMeta(before){const b=JSON.parse(before||'{}'),now=db.optimalStockMeta||{},out={};for(const [k,v] of Object.entries(now))if(JSON.stringify(b[k])!==JSON.stringify(v))out[k]=v;return out}

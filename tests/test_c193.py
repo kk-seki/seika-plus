@@ -383,6 +383,18 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?(' + names + r')\s*=(?!=)', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c216_rest_batch(self):
+        """c216：残りの小さい上書き（2〜3回）178個をまとめて1回だけ定義。上書きの合計が100か所より少なく、主な画面が開く。"""
+        import json
+        base = json.loads((ROOT / 'tools/override_baseline.json').read_text(encoding='utf-8'))
+        extra = sum(v - 1 for v in base.values() if isinstance(v, int) and v > 1)
+        self.assertLess(extra, 100)
+        page = self.open_app("worker")
+        self.assertGreater(page.evaluate("()=>Object.keys(SEIKA_LAYERS).length"), 200)
+        for call, screen in (("home()", "home"), ("qrHome()", "qrHome"), ("qrCreatePage()", "qrCreatePage"), ("settings()", "settings"), ("inventoryCountHome()", "inventoryCountHome")):
+            page.evaluate("c=>{eval(c)}", call)
+            page.wait_for_function("s=>currentScreen===s", arg=screen)
+
 
 if __name__ == '__main__':
     unittest.main()

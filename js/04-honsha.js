@@ -616,9 +616,9 @@ async function hqIshiokaPendingPage(){
 }
 
 /* ---- QRの読み取り先の振り分け ---- */
-const hqScanBase=qrScannedLotActionPage;
-qrScannedLotActionPage=function(q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqScanBase.call(this,q,...rest)};
-window.qrScannedLotActionPage=qrScannedLotActionPage;
+const hqScanBase=seikaLayerCurrent("qrScannedLotActionPage");
+seikaLayer("qrScannedLotActionPage","04-honsha:hqScanBase",function(q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqScanBase.call(this,q,...rest)});
+
 const hqOpLotBase=seikaLayerCurrent("qrOperationLotPage");
 seikaLayer("qrOperationLotPage","04-honsha:hqOpLotBase",function(kind,q,...rest){const k=hqKeyOf(q);if(/^HQ-/.test(k))return hqLotPage(k);return hqOpLotBase.call(this,kind,q,...rest)});
 
@@ -673,19 +673,19 @@ seikaLayer("goBack","04-honsha:hqGoBackBase",function(...a){
 
 /* ---- ユーザー登録：本社の役割・初回パスワード変更 ---- */
 const HQ_ALL_ROLES=[["admin","管理者"],["worker","青果社員"],["buyer","仕入れ担当者"],["sales","営業担当者"],["clerk","事務員"],["office_viewer","総務（閲覧）"],["viewer","閲覧者（閲覧のみ）"],["hq_worker","本社社員"],["hq_clerk","本社事務"],["hq_receiver","本社 荷受け担当者"],["hq_prep","本社 下処理班"]];
-const hqUserFormBase=userFormHtml;
-userFormHtml=function(u){
+const hqUserFormBase=seikaLayerCurrent("userFormHtml");
+seikaLayer("userFormHtml","04-honsha:hqUserFormBase",function(u){
  let html=hqUserFormBase(u);
  const cur=u?.role||"worker";
  html=html.replace(/<select id="uRole"([^>]*)>[\s\S]*?<\/select>/,(m,attrs)=>`<select id="uRole"${attrs}>${HQ_ALL_ROLES.map(([v,n])=>`<option value="${v}" ${cur===v?"selected":""}>${n}</option>`).join("")}</select>`);
  const must=u?u.must_change_password!==false:true;
  html=html.replace('<label class="switch"><input id="uActive"',`<label class="switch"><input id="uMustChange" type="checkbox" ${must?"checked":""}> 初回ログイン時にパスワード変更を求める</label><div class="small">荷受け担当者・下処理班など、みんなで使うアカウントは外します。</div><br><label class="switch"><input id="uActive"`);
  return html;
-};
-window.userFormHtml=userFormHtml;window.v188UserFormHtml=userFormHtml;
+});
+window.v188UserFormHtml=userFormHtml;
 const hqAdminReqBase=v188AdminRequest;
-const hqSaveUserBase=saveUser;
-saveUser=async function(id=""){
+const hqSaveUserBase=seikaLayerCurrent("saveUser");
+seikaLayer("saveUser","04-honsha:hqSaveUserBase",async function(id=""){
  if(!canAdmin())return;
  const role=document.getElementById("uRole")?.value,must=!!document.getElementById("uMustChange")?.checked,lid=document.getElementById("uId")?.value.trim().toLowerCase();
  const isHq=HQ_ROLES.includes(role);
@@ -703,8 +703,8 @@ saveUser=async function(id=""){
   return ans;
  };
  try{return await hqSaveUserBase(id)}finally{v188AdminRequest=hqAdminReqBase}
-};
-window.saveUser=saveUser;
+});
+
 
 const HQ_INITIAL=[["磯崎 貴広","isozaki","hq_worker",true],["朝日 琢磨","asahi","hq_worker",true],["片山 浩之","katayama","hq_worker",true],["佐藤 真帆","sato_maho","hq_worker",true],["三木 麻琴","miki","hq_worker",true],["横小路 友愛","yokokoji","hq_worker",true],["本社事務員","hq_jimu","hq_clerk",true],["荷受け担当者","hq_uketsuke","hq_receiver",false],["下処理班","hq_shitashori","hq_prep",false]];
 function hqBulkPage(){
@@ -734,9 +734,9 @@ async function hqBulkRun(){
  }catch(e){line("× "+hqErr(e))}
  btn.disabled=false;
 }
-const hqUserAdminBase=userAdminPage;
-userAdminPage=async function(...a){const r=await hqUserAdminBase.apply(this,a);try{const b=document.querySelector('[data-seika-click-action="newUserPage"]');if(b&&!document.getElementById("hqBulkBtn"))b.insertAdjacentHTML("afterend",`<button id="hqBulkBtn" class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","hqBulkPage",[])}>本社の初期アカウントをまとめて登録</button>`)}catch(e){}return r};
-window.userAdminPage=userAdminPage;
+const hqUserAdminBase=seikaLayerCurrent("userAdminPage");
+seikaLayer("userAdminPage","04-honsha:hqUserAdminBase",async function(...a){const r=await hqUserAdminBase.apply(this,a);try{const b=document.querySelector('[data-seika-click-action="newUserPage"]');if(b&&!document.getElementById("hqBulkBtn"))b.insertAdjacentHTML("afterend",`<button id="hqBulkBtn" class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","hqBulkPage",[])}>本社の初期アカウントをまとめて登録</button>`)}catch(e){}return r});
+
 
 /* ---- 操作ガイド ---- */
 const HQ_GUIDE={
@@ -3046,29 +3046,29 @@ function c50RemoveRun(i){if(!canAdmin())return;const rows=c50Runs();if(rows.leng
 const st=document.createElement("style");st.textContent="#hqToast .btn:not(.btn2){color:#0f766e!important;-webkit-text-fill-color:#0f766e!important;font-weight:900}";document.head.appendChild(st);
 
 /* 連続出庫：本社の便・一覧からまとめて選ぶ・全量・まとめて印刷画面へ */
-const c50DefHtmlBase=v135DefaultsHtml;
-v135DefaultsHtml=function(kind,values={}){const h=c50DefHtmlBase.apply(this,arguments);return kind==="out"?h+c50ShipBoxHtml().replace('id="c50ShipBox"','id="c50ShipBox" data-c50-batch="1"'):h};
-window.v135DefaultsHtml=v135DefaultsHtml;
-const c50BatchCreateBase=v135BatchCreatePage;
-v135BatchCreatePage=async function(kind){const r=await c50BatchCreateBase.apply(this,arguments);if(kind==="out"){const d=document.getElementById("v135Destination"),f=()=>{const b=document.getElementById("c50ShipBox");if(b)b.style.display=c50ShipDest(d?.value)?"block":"none";c50ShipLabel(d?.value||"")};d?.addEventListener("change",f);f()}return r};
-window.v135BatchCreatePage=v135BatchCreatePage;
-const c50ReadDefBase=v135ReadDefaults;
-v135ReadDefaults=function(kind){const d=c50ReadDefBase.apply(this,arguments);if(kind==="out"&&c50ShipDest(d.destination)){const r=c50Runs()[Number(document.getElementById("c50ShipRun")?.value)],day=document.getElementById("c50ShipDay")?.value||"";if(document.getElementById("c50ShipRun")?.value!==""&&r&&day)d.hqShip={run:r.name,time:r.time,day}}return d};
-window.v135ReadDefaults=v135ReadDefaults;
+const c50DefHtmlBase=seikaLayerCurrent("v135DefaultsHtml");
+seikaLayer("v135DefaultsHtml","04-honsha:c50DefHtmlBase",function(kind,values={}){const h=c50DefHtmlBase.apply(this,arguments);return kind==="out"?h+c50ShipBoxHtml().replace('id="c50ShipBox"','id="c50ShipBox" data-c50-batch="1"'):h});
+
+const c50BatchCreateBase=seikaLayerCurrent("v135BatchCreatePage");
+seikaLayer("v135BatchCreatePage","04-honsha:c50BatchCreateBase",async function(kind){const r=await c50BatchCreateBase.apply(this,arguments);if(kind==="out"){const d=document.getElementById("v135Destination"),f=()=>{const b=document.getElementById("c50ShipBox");if(b)b.style.display=c50ShipDest(d?.value)?"block":"none";c50ShipLabel(d?.value||"")};d?.addEventListener("change",f);f()}return r});
+
+const c50ReadDefBase=seikaLayerCurrent("v135ReadDefaults");
+seikaLayer("v135ReadDefaults","04-honsha:c50ReadDefBase",function(kind){const d=c50ReadDefBase.apply(this,arguments);if(kind==="out"&&c50ShipDest(d.destination)){const r=c50Runs()[Number(document.getElementById("c50ShipRun")?.value)],day=document.getElementById("c50ShipDay")?.value||"";if(document.getElementById("c50ShipRun")?.value!==""&&r&&day)d.hqShip={run:r.name,time:r.time,day}}return d});
+
 const c50CreateBatchBase=seikaLayerCurrent("v135CreateBatch");
 seikaLayer("v135CreateBatch","04-honsha:c50CreateBatchBase",async function(kind){if(kind==="out"&&c50ShipDest(document.getElementById("v135Destination")?.value)&&c50ReadShip()===false)return;return c50CreateBatchBase.apply(this,arguments)});
 
 function c50ShipText(sh){return sh?`${sh.run}（${sh.time}着）・${sh.day}`:""}
-const c50ScanBase=v135BatchScanPage;
-v135BatchScanPage=async function(batchId,msg=""){
+const c50ScanBase=seikaLayerCurrent("v135BatchScanPage");
+seikaLayer("v135BatchScanPage","04-honsha:c50ScanBase",async function(batchId,msg=""){
  const r=await c50ScanBase.apply(this,arguments);
  try{const b=v135GetBatch(batchId);if(b&&b.kind==="out"&&currentScreen==="v135BatchScanPage"){
   const cond=document.querySelector(".card.notice .small");if(cond&&!cond.dataset.c50){cond.dataset.c50="1";const t=b.defaults?.shipTiming;if(t&&C50_TIMING_LABEL[t])cond.textContent=cond.textContent.replace(` / ${t}`,` / ${C50_TIMING_LABEL[t]}`);if(b.defaults?.hqShip)cond.insertAdjacentText("beforeend",` / ${c50ShipText(b.defaults.hqShip)}`)}
   const reader=document.getElementById("v135Reader")?.closest(".card");if(reader&&!document.getElementById("c50PickBtn"))reader.insertAdjacentHTML("beforebegin",`<button id="c50PickBtn" class="btn green" style="width:100%;margin-bottom:12px" ${seikaEventAttrs("click","c50LotPickPage",[batchId])}>在庫一覧からまとめて選ぶ（全てのQRロット）</button>`);
  }}catch(e){console.warn("[一覧から選ぶ]",e)}
  return r;
-};
-window.v135BatchScanPage=v135BatchScanPage;
+});
+
 let c50PickLots=[];
 async function c50LotPickPage(batchId){
  const b=v135GetBatch(batchId);if(!b)return v135PersonalWorkPage("保留作業が見つかりません。");
@@ -3094,8 +3094,8 @@ async function c50PickAdd(batchId){
  if(errs.length)alert(`追加できなかったロットがあります。\n${errs.join("\n")}`);
  await v135BatchScanPage(batchId,`${n}件追加しました`);
 }
-const c50ReviewBase=v135BatchReviewPage;
-v135BatchReviewPage=async function(batchId,msg=""){
+const c50ReviewBase=seikaLayerCurrent("v135BatchReviewPage");
+seikaLayer("v135BatchReviewPage","04-honsha:c50ReviewBase",async function(batchId,msg=""){
  const r=await c50ReviewBase.apply(this,arguments);
  try{const b=v135GetBatch(batchId);if(b&&b.kind==="out"&&currentScreen==="v135BatchReviewPage"){
   let any=false;
@@ -3104,14 +3104,14 @@ v135BatchReviewPage=async function(batchId,msg=""){
   {const cond=document.querySelector(".card.notice .small");if(cond&&!cond.dataset.c50&&/出庫先/.test(cond.textContent)){cond.dataset.c50="1";const t=b.defaults?.shipTiming;if(t&&C50_TIMING_LABEL[t])cond.textContent=cond.textContent.replace(t,C50_TIMING_LABEL[t]);if(b.defaults?.hqShip)cond.insertAdjacentText("beforeend",` / ${c50ShipText(b.defaults.hqShip)}`)}}
  }}catch(e){console.warn("[ロット全て]",e)}
  return r;
-};
-window.v135BatchReviewPage=v135BatchReviewPage;
+});
+
 function c50FillAll(batchId,rowId){
  const b=v135GetBatch(batchId);if(!b)return;
  for(const row of b.rows||[]){if(rowId&&row.id!==rowId)continue;const inp=document.getElementById(`v135Qty_${row.id}`);if(!inp)continue;const v=String(Number(row.snapshotQuantity||0));inp.value=v;v135SetQty(batchId,row.id,v)}
 }
-const c50RunBase=v135RunBatch;
-v135RunBatch=async function(batchId){
+const c50RunBase=seikaLayerCurrent("v135RunBatch");
+seikaLayer("v135RunBatch","04-honsha:c50RunBase",async function(batchId){
  const b=v135GetBatch(batchId),hq=b?.kind==="out"&&b.defaults?.destination==="本社";
  const before=new Set((b?.rows||[]).filter(v135MovementDone).map(r=>r.id));
  if(hq)c50SuppressToastUntil=Date.now()+3600000;
@@ -3119,8 +3119,8 @@ v135RunBatch=async function(batchId){
  if(!hq)return;
  const after=v135GetBatch(batchId),keys=(after?.rows||[]).filter(r=>v135MovementDone(r)&&!before.has(r.id)).map(r=>r.qrKey);
  if(keys.length)await c50BatchPrintPage(keys);
-};
-window.v135RunBatch=v135RunBatch;
+});
+
 async function c50BatchPrintPage(qrKeys){
  setScreen("c50BatchPrintPage",[qrKeys]);
  pageShell("本社移動用の貼り紙を印刷",`${qrKeys.length}件を本社へ出庫しました。1件ずつ印刷してください（後から「本社へ移動中」でも印刷できます）`,`<div id="c50PrintList"><div class="notice">読み込んでいます…</div></div><button class="btn btn2" style="width:100%;margin-top:10px" ${seikaEventAttrs("click","home",[])}>あとで印刷する（ホームへ）</button>`);

@@ -14,8 +14,8 @@ class C182Tests(unittest.TestCase):
         let calls=0;let db={role:''};var window={};
         let loadHistoryTablesToDb=async function(){calls++};
         /* c215：層のしくみ（seikaLayer）の代わり */
-        const seikaLayerCurrent=n=>{const f=eval(n);return function(...a){return f.apply(this,a)}};
-        const seikaLayer=(n,id,fn)=>{if(n==='loadHistoryTablesToDb')loadHistoryTablesToDb=fn;else if(n==='v188RolePayload'&&typeof v188RolePayload!=='undefined')v188RolePayload=fn;else window[n]=fn;return fn};
+        const seikaLayerCurrent=n=>{let f;try{f=eval(n)}catch(e){f=window[n]}return function(...a){return f.apply(this,a)}};
+        const seikaLayer=(n,id,fn)=>{try{eval(n+'=fn')}catch(e){window[n]=fn}return fn};
         """ + tail + """
         (async()=>{const out=[];for(const r of ['hq_prep','hq_worker','hq_receiver','hq_clerk','admin','worker','buyer','clerk']){db.role=r;const before=calls;await loadHistoryTablesToDb();out.push([r,calls-before])}console.log(JSON.stringify(out))})();
         """
@@ -33,8 +33,8 @@ class C182Tests(unittest.TestCase):
         let db={role:'worker'};var window={};let historyTablesReady=false;
         let v188RolePayload=function(p,role){return {...p}};
         /* c212：層のしくみ（seikaLayer）の代わり */
-        const seikaLayerCurrent=n=>{const f=eval(n);return function(...a){return f.apply(this,a)}};
-        const seikaLayer=(n,id,fn)=>{if(n==='v188RolePayload')v188RolePayload=fn;else window[n]=fn;return fn};
+        const seikaLayerCurrent=n=>{let f;try{f=eval(n)}catch(e){f=window[n]}return function(...a){return f.apply(this,a)}};
+        const seikaLayer=(n,id,fn)=>{try{eval(n+'=fn')}catch(e){window[n]=fn}return fn};
         """ + tail + """
         const p={records:[1],movements:[2],wasteRecords:[3],specialRecords:[4],inventoryCounts:{}};
         const out=[];
@@ -62,6 +62,9 @@ class C182Tests(unittest.TestCase):
         const v188ReadBase=()=>BASE;
         const v188RolePayload=(p)=>({...p});
         let got=[];let v188SendSyncItem=async function(item,payload,v){got.push(Object.keys(payload).sort());return {ok:true}};
+        /* c216：層のしくみ（seikaLayer）の代わり */
+        const seikaLayerCurrent=n=>{let f;try{f=eval(n)}catch(e){f=window[n]}return function(...a){return f.apply(this,a)}};
+        const seikaLayer=(n,id,fn)=>{try{eval(n+'=fn')}catch(e){window[n]=fn}return fn};
         """ + tail + """
         (async()=>{
           const p={specialRecords:[1,2],inventoryCounts:{s:1},qrManagedItems:[{n:'a'}],operationLogs:[9]};

@@ -17,7 +17,7 @@ st.textContent=`.c91BtnOutHist{background:linear-gradient(135deg,#3b82f6,#1e40af
 .c91EvTop{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.c91At{margin-left:auto;font-size:13px;color:#475569}
 .c91Pl{font-size:12px;font-weight:800;color:#fff;background:#3b82f6;border-radius:6px;padding:1px 6px}.c91Ev.hq .c91Pl{background:#10b981}.c91EvBody{margin-top:4px}`;
 document.head.appendChild(st);
-const memoBase=canViewMemo;canViewMemo=function(){return memoBase.apply(this,arguments)||c91Hq()};window.canViewMemo=canViewMemo;
+const memoBase=seikaLayerCurrent("canViewMemo");seikaLayer("canViewMemo","20-c91-honsha-views:memoBase",function(){return memoBase.apply(this,arguments)||c91Hq()});
 const backBase=seikaLayerCurrent("goBack");seikaLayer("goBack","20-c91-honsha-views:backBase",function(...a){if(currentScreen==="hqTraceView")return window.hqTraceViewBack();return backBase.apply(this,a)});
 try{
  const sec={title:"本社のアカウントで石岡の情報を見る",where:"本社ホーム →「石岡の画面へ」",steps:["上の「石岡の画面へ」を押すと、石岡青果センターの画面（確認のみ）になります。","「在庫表」と「品目別在庫・ロット」の2つから在庫を見ます。品目別在庫・ロットでは品目の合計を見て、品目名を押すとロット一覧に進めます。そのほか、QR出庫履歴・品質評価一覧・品質レポート・在庫・出庫の分析・産地状況・市場動向メモ・仕入れ価格表を見られます。","QR出庫履歴は、出庫先と日付を選んで「表示」を押します。「ロット詳細を見る」でそのロットが開きます。","「本社の画面へ」で本社に戻ります。"],check:"",caution:"見るだけです。価格の入力、メモの書き込み、品質評価の「確認済み」、出庫・取消などはできません。"};

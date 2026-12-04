@@ -115,15 +115,15 @@ function panelHtml(){
 <details style="margin-top:14px"><summary><b>品目ごとに担当者を変更</b>（通常在庫 ${items.length}品目・QR品目 ${rules.length}品目）</summary><div style="margin-top:8px"><div class="small">QRの品目で通常在庫にも同じ名前の品目がある場合は、通常在庫の担当者を変えるとQR入庫の自動入力も同じ担当者になります。複数人の担当にしたい通常在庫の品目は、各品目の「編集」から設定します。</div>${normalRows}${qrRows}</div></details></div>`;
 }
 
-const itemsPageCore=itemsPage;
-itemsPage=function(msg=''){
+const itemsPageCore=seikaLayerCurrent("itemsPage");
+seikaLayer("itemsPage","22-c110-buyer-assign:itemsPageCore",function(msg=''){
   itemsPageCore(msg);
   if(!canManageItems())return;
   const wrap=document.querySelector('main.wrap');if(!wrap)return;
   const flash=wrap.querySelector('.ok.flash'),html=panelHtml();
   if(flash)flash.insertAdjacentHTML('afterend',html);else wrap.insertAdjacentHTML('afterbegin',html);
-};
-window.itemsPage=itemsPage;
+});
+
 
 window.c110Preview=function(){
   const box=document.getElementById('c110Preview');if(!box)return;

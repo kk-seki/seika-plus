@@ -14,9 +14,9 @@ async function pushLog(x){
  catch(e){console.warn("[適正在庫の変更履歴]",e);const m=String(e?.message||e||"");
   if(/save_optimal_stock_change_log_v1199c89|schema cache|does not exist|404/.test(m))console.warn("SQL 038 未実行");}
 }
-const addBase=addOptimalStockChangeLog;
-addOptimalStockChangeLog=function(...a){const n=(db.optimalStockChangeLogs||[]).length;const r=addBase.apply(this,a);const l=db.optimalStockChangeLogs||[];if(l.length>n&&["admin","buyer"].includes(db.role))pushLog(l[l.length-1]);return r};
-window.addOptimalStockChangeLog=addOptimalStockChangeLog;
+const addBase=seikaLayerCurrent("addOptimalStockChangeLog");
+seikaLayer("addOptimalStockChangeLog","19-c89-optimal-history:addBase",function(...a){const n=(db.optimalStockChangeLogs||[]).length;const r=addBase.apply(this,a);const l=db.optimalStockChangeLogs||[];if(l.length>n&&["admin","buyer"].includes(db.role))pushLog(l[l.length-1]);return r});
+
 function reloadAfter(name,screen){const base=window[name];if(typeof base!=="function")return;
  const f=function(...a){const r=base.apply(this,a);if(Date.now()-loadedAt>60000)loadLogs().then(n=>{if(n&&currentScreen===screen)base.apply(this,a)});return r};
  window[name]=f;try{if(name==="settings")settings=f;if(name==="optimalStockLogsPage")optimalStockLogsPage=f}catch(e){}}
