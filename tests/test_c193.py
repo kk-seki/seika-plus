@@ -337,6 +337,28 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?(v138T|v138TextNode|v138TranslateScreen|v138LanguageSwitchHtml|v138RestoreLanguage)\s*=(?!=)', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    C214 = ['qrLotDetail', 'qrLotListPage', 'v1143LoadQualityTask', 'printInventoryCount', 'qrEditLotPage', 'qrInventoryKgByItemForRoomByDay',
+            'qrLotCard', 'qrSecondaryActions', 'v1140QualityCard', 'v1144ReadPurchaseStaff', 'v163SelectAll', 'weeklyData', 'makeLineCopyText',
+            'qrFindItemByName', 'qrResolveInventoryItem', 'trimmingPage', 'v1102QualityPage', 'v1103LoadQualityList', 'v1143TodayTaskHtml',
+            'v1144PurchaseStaffCandidates', 'v124DeriveStatus', 'v138TranslateElement', 'v171DownloadExcel', 'v188LoginUsers', 'weeklyTableHtml']
+
+    def test_c214_ui_batch_layers(self):
+        """c214：画面まわりの25個をまとめて1回だけ定義。どれも層があり、主な画面が開く。"""
+        import re
+        page = self.open_app("worker")
+        counts = page.evaluate("names=>names.map(n=>seikaLayerIds(n).length)", self.C214)
+        self.assertTrue(all(c >= 3 for c in counts), dict(zip(self.C214, counts)))
+        page.evaluate("""()=>{__T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:12,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:'2026-12-01'}]}""")
+        for call, screen in (("qrLotListPage()", "qrLotListPage"), ("qrLotDetail('QK1')", "qrLotDetail"), ("qrEditLotPage('QK1')", "qrEditLotPage"),
+                             ("trimmingPage()", "v1200Trimming"), ("weeklyData()", "weeklyData")):
+            page.evaluate("c=>{eval(c)}", call)
+            page.wait_for_function("s=>currentScreen===s", arg=screen)
+        names = '|'.join(self.C214)
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?(' + names + r')\s*=(?!=)', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

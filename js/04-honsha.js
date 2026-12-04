@@ -2816,15 +2816,15 @@ try{
   return r;
  };window.hqLotPage=hqLotPage;
 
- const qrDetailBase=qrLotDetail;
- qrLotDetail=async function(q,msg){
+ const qrDetailBase=seikaLayerCurrent("qrLotDetail");
+ seikaLayer("qrLotDetail","04-honsha:qrDetailBase",async function(q,msg){
   const r=await qrDetailBase.apply(this,arguments);
   try{
    const lot=await qrFindLot(q);const wrap=document.querySelector(".wrap");
    if(lot&&wrap&&!traceBlocked()&&!document.getElementById("qrTraceBtn"))wrap.insertAdjacentHTML("beforeend",`<div class="card" id="qrTraceBtn"><b>トレース表（監査用）</b><div class="small">このロットの入荷から、本社への移動・本社での使用までを、画面で見るか、A4縦の紙に印刷します。</div><button class="btn hqBtnTrace" style="width:100%;margin-top:8px" ${H.btnAttr("hqTracePrint",["qr",lot.qr_key||lot.lot_no])}>トレース表を印刷</button><button class="btn btn2" style="width:100%;margin-top:8px" ${H.btnAttr("hqTraceView",["qr",lot.qr_key||lot.lot_no])}>トレースを画面で見る</button></div>`);
   }catch(e){}
   return r;
- };window.qrLotDetail=qrLotDetail;
+ });
 
  /* --- トレース表 --- */
  const d10=v=>v?String(v).slice(0,10):"";
