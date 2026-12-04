@@ -147,6 +147,29 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?pageShell\s*=\s*(async\s+)?function', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c204_qr_save_layers(self):
+        """c204：qrSaveLotMovement も1回だけ定義。前の版に戻す書き方（f=X）も層になり、出庫・廃棄の保存が届く。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrSaveLotMovement')")
+        self.assertEqual(len(ids), 13)
+        self.assertEqual(ids[0], "02-core:v161QrSaveLotMovementCore")
+        self.assertEqual(ids[-1], "17-c86-container-weight:saveBase")
+        self.assertEqual(ids.count("02-core:reset:v136QrSaveLotMovementCore"), 2)
+        page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;
+          __T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:20,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:ymdKey(new Date())}];
+          const b=callRpc;callRpc=async(n,a)=>{__log.push(n);if(n==='apply_qr_lot_operation')return {ok:true,current_qty:18,lot:{...__T.qr_lots[0],current_qty:18}};return b(n,a)}}""")
+        page.evaluate("()=>qrOperationLotPage('waste','QK1')")
+        page.wait_for_timeout(800)
+        page.evaluate("""()=>{for(const e of document.querySelectorAll('input[type=number],input[inputmode=decimal],input[inputmode=numeric]'))if(!e.value){e.value='2';e.dispatchEvent(new Event('input',{bubbles:true}))}
+          for(const s of document.querySelectorAll('select'))if(!s.value&&s.options.length>1){s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}))}}""")
+        page.evaluate("()=>qrSaveLotMovement('waste','QK1')")
+        page.wait_for_function("()=>__log.includes('apply_qr_lot_operation')")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrSaveLotMovement\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

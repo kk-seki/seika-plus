@@ -1826,7 +1826,7 @@ return`<label class="label" style="margin-top:12px">廃棄理由（必須）</la
 if(!canQrOperate())return pageShell(qrOpLabel(kind),"権限がありません",`<div class="err">QR在庫を更新する権限がありません。</div>`);await qrOperationLotPageBase(kind,q)
 ;if(kind==="waste"){const old=document.getElementById("qrWasteReason");if(old)old.outerHTML=qrWasteReasonHtml()}
 const btn=[...document.querySelectorAll("button")].find(x=>x.getAttribute("onclick")?.includes("qrSaveLotMovement"));if(btn)btn.id="qrMoveSaveBtn"}
-async function qrSaveLotMovement(kind,q){if(!canQrOperate())return alert("QR在庫の更新権限がありません");if(isQrSaving)return
+async function seikaBase_qrSaveLotMovement(kind,q){if(!canQrOperate())return alert("QR在庫の更新権限がありません");if(isQrSaving)return
 ;const btn=document.getElementById("qrMoveSaveBtn");if(btn){btn.disabled=true;btn.textContent="登録中..."}isQrSaving=true;try{
 const lot=await qrFindLot(q);if(!lot)throw new Error("ロットが見つかりません")
 ;const cur=Number(lot.current_qty??lot.current_quantity??0),val=Number(document.getElementById("qrMoveQty")?.value||0)
@@ -1847,7 +1847,7 @@ if(!ans?.conflict)qrClearMovementOperationMeta(operation.key);throw new Error(an
 qrClearMovementOperationMeta(operation.key);let wastePriceResult=null
 ;if(kind==="waste"){try{wastePriceResult=await callRpc("finalize_qr_waste_price_v1118",{p_operation_id:meta.operationId,p_qr_key:lot.qr_key,p_waste_weight_kg:wasteWeight})}catch(priceError){console.warn("QR廃棄価格の確定に失敗しました",priceError);wastePriceResult={ok:false,calculated:false,reason:`価格確定エラー：${priceError.message||priceError}`}}}
 ;const refreshed=await qrFindLot(lot.qr_key);if(!refreshed)throw new Error("登録後のロットを再取得できませんでした。再読み込みして確認してください");setSyncState("保存済み");addOperationLog("qr_"+kind,{qrKey:lot.qr_key,qty:cur},{qty:after,wasteWeight,wastePriceResult},{...meta,compatibility:"RPC"});qrOperationCompletePage(kind,refreshed.qr_key,true,wastePriceResult)}catch(e){alert("登録に失敗しました："+e.message)}finally{
-isQrSaving=false;if(btn){btn.disabled=false;btn.textContent="登録"}}}function qrOperationCompletePage(kind,q,rpc,wastePriceResult=null){
+isQrSaving=false;if(btn){btn.disabled=false;btn.textContent="登録"}}};function qrSaveLotMovement(...a){return seikaLayerCall("qrSaveLotMovement",this,a)}function qrOperationCompletePage(kind,q,rpc,wastePriceResult=null){
 setScreen("qrOperationCompletePage",[kind,q,rpc]);const same=kind==="out"?`<button class="btn green" style="width:100%;margin-top:12px" ${seikaEventAttrs('click','qrOperationLotPage',['out',q])}>同じQRを続けて出庫</button><div class="small" style="margin-top:6px">同じロットを別の出庫先へ続けて登録できます。出庫先は毎回確認してください。</div>`:"",priceInfo=kind==="waste"&&wastePriceResult?(wastePriceResult.calculated?`<div class="notice"><b>廃棄価格：${esc(wastePriceResult.match_type||"自動価格")}</b><br>${money(wastePriceResult.unit_price||0)}円/kg ／ 廃棄金額 ${money(wastePriceResult.amount||0)}円${wastePriceResult.reason?`<br><span class="small">${esc(wastePriceResult.reason)}</span>`:""}</div>`:`<div class="notice"><b>廃棄価格：未計算</b><br>${esc(wastePriceResult.reason||"廃棄重量または価格が未確定です。廃棄処理自体は保存済みです。")}</div>`):"";
 pageShell("QR処理完了",rpc?"保存済み":"互換モードで保存しました",`<div class="ok">登録しました。</div>${priceInfo}<div class="card"><b>続けて処理しますか？</b>${same}<div class="grid" style="margin-top:12px"><button class="btn blue" ${seikaEventAttrs('click','qrCameraPage',[kind])}>別のQRを読む</button><button class="btn btn2" data-seika-click-action="qrHome" data-seika-click-args="%5B%5D">終了</button></div><button class="btn orange" style="width:100%;margin-top:12px" ${seikaEventAttrs('click','cancelLatestQrOperation',[q])}>直前のQR操作を取消</button></div>`)
 }async function cancelLatestQrOperation(q){if(!canQrOperate())return alert("QR操作の取消は管理者・青果社員のみです");try{
@@ -1909,7 +1909,7 @@ async function v193RetryQrEditHistories(){const queue=v193ReadQrEditHistoryQueue
 await qrInsertMovement(item.row)}catch(e){failed.push({...item,attempts:Number(item.attempts||0)+1,
 lastError:String(e?.message||e||"送信失敗").slice(0,240)})}}v193WriteQrEditHistoryQueue(failed)
 ;if(failed.length)throw new Error(`訂正履歴 ${failed.length}件を再送できませんでした。通信状況を確認してください。`);return queue.length}
-let v161SyncRunning=false,v161PageShellCore=seikaLayerCurrent("pageShell"),v161AccountMenuCore=seikaLayerCurrent("accountMenu"),v161SubmitInventoryCore=submitInventory,v161ApplyMoveCore=applyMove,v161QrOperationLotPageCore=qrOperationLotPage,v161QrSaveLotMovementCore=qrSaveLotMovement,v161QrOperationCompletePageCore=qrOperationCompletePage,v161RefreshDataCore=refreshData,v161SaveWasteRecordCore=saveWasteRecord,v161UpdateWasteRecordCore=updateWasteRecord,v161QrSaveLotCore=qrSaveLot,v161ConfirmInventoryCountCore=confirmInventoryCount,v161ReverseInventoryCountCore=reverseInventoryCount
+let v161SyncRunning=false,v161PageShellCore=seikaLayerCurrent("pageShell"),v161AccountMenuCore=seikaLayerCurrent("accountMenu"),v161SubmitInventoryCore=submitInventory,v161ApplyMoveCore=applyMove,v161QrOperationLotPageCore=qrOperationLotPage,v161QrSaveLotMovementCore=seikaLayerCurrent("qrSaveLotMovement"),v161QrOperationCompletePageCore=qrOperationCompletePage,v161RefreshDataCore=refreshData,v161SaveWasteRecordCore=saveWasteRecord,v161UpdateWasteRecordCore=updateWasteRecord,v161QrSaveLotCore=qrSaveLot,v161ConfirmInventoryCountCore=confirmInventoryCount,v161ReverseInventoryCountCore=reverseInventoryCount
 ;function v161ReadQueue(){try{const q=JSON.parse(localStorage.getItem(V161_QUEUE_KEY)||"[]");return Array.isArray(q)?q:[]}catch(e){return[]}}
 function v161WriteQueue(q){try{localStorage.setItem(V161_QUEUE_KEY,JSON.stringify(q))}catch(e){
 throw new Error("端末の保存領域が不足しています。バックアップを作成して管理者へ連絡してください。")}updateSyncDisplay()}function v161PendingCount(){return v161ReadQueue().length}
@@ -2026,7 +2026,7 @@ const action=kind==="out"?"出庫":kind==="waste"?"廃棄":"実数調整",cur=Nu
 ;const lot=await qrFindLot(q).catch(()=>null),main=document.querySelector(".wrap")
 ;if(lot&&main&&!main.querySelector(".qrTargetGuard"))main.insertAdjacentHTML("afterbegin",v161QrTargetGuard(lot,kind))
 ;const qty=document.getElementById("qrMoveQty"),dest=document.getElementById("qrMoveDestination");if(qty)qty.inputMode="decimal"
-;if(kind==="out"&&dest){dest.value="";qrToggleShipTiming()}v161ApplyInputUsability()};qrSaveLotMovement=async function(kind,q){
+;if(kind==="out"&&dest){dest.value="";qrToggleShipTiming()}v161ApplyInputUsability()};seikaLayer("qrSaveLotMovement","02-core:v161QrSaveLotMovementCore",async function(kind,q){
 const lot=await qrFindLot(q).catch(()=>null);if(!lot)return v161FocusField("qrMoveQty","対象ロットを再取得できませんでした。再読込してください。")
 ;const cur=Number(lot.current_qty??lot.current_quantity??0),raw=document.getElementById("qrMoveQty")?.value,val=Number(raw)
 ;if(raw===""||!Number.isFinite(val)||val<0)return v161FocusField("qrMoveQty","数量を入力してください。")
@@ -2035,7 +2035,7 @@ const lot=await qrFindLot(q).catch(()=>null);if(!lot)return v161FocusField("qrMo
 ;if((diff>=Math.max(10,cur*0.75)||v161IsAbnormal(kind==="adjust"?val:cur-val,cur,10))&&!confirm(`【要確認】在庫が大きく変化します。\n\n${lot.item_name}\n現在庫：${fmt(cur)} ${lot.unit||""}\n処理後：${fmt(kind==="adjust"?val:cur-val)} ${lot.unit||""}\n\n品目・ロット・数量を確認しましたか？`))return
 ;const dest=document.getElementById("qrMoveDestination")?.value||"";if(kind==="out"&&!dest)return v161FocusField("qrMoveDestination","出庫先を選択してください。")
 ;v161ShowProcessing(`${kind==="out"?"出庫":kind==="waste"?"廃棄":"実数調整"}を登録しています`);try{const result=await v161QrSaveLotMovementCore(kind,q)
-;v161SaveQrPref(kind,dest);return result}finally{v161HideProcessing()}};qrOperationCompletePage=function(kind,q,rpc){
+;v161SaveQrPref(kind,dest);return result}finally{v161HideProcessing()}});qrOperationCompletePage=function(kind,q,rpc){
 v161QrOperationCompletePageCore(kind,q,rpc)};function v161BackupObject(){return{format:"ishioka-seika-inventory-backup",formatVersion:1,
 appVersion:"v1.61",stateId:STATE_ID,exportedAt:nowIso(),exportedBy:{id:db.userId||"",name:db.user||"",role:db.role||""},stateVersion,
 pendingSyncCount:v161PendingCount(),data:v161Snapshot()}}function downloadFullBackup(){if(!canAdmin())return alert("バックアップは管理者のみ実行できます");try{
@@ -4425,8 +4425,8 @@ function v136ReadReason(prefix='v136'){let reason=document.getElementById(prefix
 /* QR出庫画面だけをv1.136 RPCへ接続。廃棄・調整は既存RPCのまま維持します。 */
 const v136QrOperationLotPageCore=qrOperationLotPage;
 qrOperationLotPage=async function(kind,q){await v136QrOperationLotPageCore(kind,q);if(kind!=='out')return;const button=document.getElementById('qrMoveSaveBtn');if(!button||document.getElementById('v136FifoLoading'))return;button.insertAdjacentHTML('beforebegin','<div id="v136FifoLoading"></div>');await v136ShowFifoForLot(q,'v136FifoLoading');};
-const v136QrSaveLotMovementCore=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v136QrSaveLotMovementCore=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","02-core:v136QrSaveLotMovementCore",async function(kind,q){
   if(kind!=='out')return v136QrSaveLotMovementCore(kind,q);
   if(!canQrOperate())return alert('QR在庫の更新権限がありません');if(isQrSaving)return;
   const btn=document.getElementById('qrMoveSaveBtn');if(btn?.disabled)return;
@@ -4447,7 +4447,7 @@ qrSaveLotMovement=async function(kind,q){
     const refreshed=await qrFindLot(lot.qr_key);if(!refreshed)throw new Error('登録後のロットを再取得できませんでした。');qrOperationCompletePage('out',refreshed.qr_key,true);
   }catch(error){alert(`出庫を登録できませんでした：${error?.message||error}${error?.v136MissingDb?'\n\n第3段階SQLを適用後に、同じ画面から再試行してください。既存出庫RPCへの自動切替は行いません。':''}`);}
   finally{isQrSaving=false;if(btn){btn.disabled=false;btn.textContent='出庫を登録';}}
-};
+});
 
 /* v1.135連続出庫も出庫のみv1.136 RPCへ。連続廃棄は既存RPCを維持。 */
 const v136V135DefaultsHtmlCore=v135DefaultsHtml;
@@ -4530,7 +4530,7 @@ function v136NewSingleOutPayload(lot,cur,qty,destination,shipTiming,memo,fifo){
   return {operation,payload:v136WriteExactRequest(operation.key,payload),reused:false};
 }
 /* 出庫要求を初回送信時に固定し、通信結果不明の再送では全引数を変更しない。 */
-qrSaveLotMovement=async function(kind,q){
+seikaLayer("qrSaveLotMovement","02-core:",async function(kind,q){
   if(kind!=='out')return v136QrSaveLotMovementCore(kind,q);
   if(!canQrOperate())return alert('QR在庫の更新権限がありません');if(isQrSaving)return;
   const btn=document.getElementById('qrMoveSaveBtn');if(btn?.disabled)return;
@@ -4556,7 +4556,7 @@ qrSaveLotMovement=async function(kind,q){
     const extra=error?.v136MissingDb?'\n\n第3段階SQLを適用後に、同じ画面から再試行してください。既存出庫RPCへの自動切替は行いません。':error?.v136IdempotencyConflict?'\n\n重大エラーです。成功扱いにはしていません。既存の出庫履歴を管理者が確認するまで、新しい操作IDで再送しないでください。':'\n\n通信結果が不明な場合は、同じ画面で同じ内容のまま再送してください。';
     alert(`出庫を登録できませんでした：${error?.message||error}${extra}`);
   }finally{isQrSaving=false;if(btn){btn.disabled=false;btn.textContent='出庫を登録';}}
-};
+});
 /* 連続出庫でもidempotency_conflictは通常失敗・新規操作ID再試行にしない。 */
 const v136V135ProcessRowCore=v135ProcessRow;
 v135ProcessRow=async function(batchId,rowId,options={}){
@@ -4794,7 +4794,7 @@ qrAutoFillStaff=function(){const item=document.getElementById('qrItemName'),staf
 /* FIFO関連の最終上書きを解除して、FIFO導入前の安全な出庫処理へ戻します。
    apply_qr_lot_operation は expected quantity / operation_id / 冪等性を保持します。 */
 if(typeof v136QrOperationLotPageCore==='function')qrOperationLotPage=v136QrOperationLotPageCore;
-if(typeof v136QrSaveLotMovementCore==='function')qrSaveLotMovement=v136QrSaveLotMovementCore;
+if(typeof v136QrSaveLotMovementCore==='function')seikaLayer("qrSaveLotMovement","02-core:reset:v136QrSaveLotMovementCore",function(...a){return v136QrSaveLotMovementCore.apply(this,a)});
 if(typeof v136QrLotDetailCore==='function')qrLotDetail=v136QrLotDetailCore;
 if(typeof v136V135DefaultsHtmlCore==='function')v135DefaultsHtml=v136V135DefaultsHtmlCore;
 if(typeof v136V135ReadDefaultsCore==='function')v135ReadDefaults=v136V135ReadDefaultsCore;
@@ -4856,7 +4856,7 @@ qrSaveLotEdit=async function(q){
 };
 /* FIFO導入前のcore関数のみを使用。v136 prepare/inject/load/RPCに到達しません。 */
 if(typeof v136QrOperationLotPageCore==='function')qrOperationLotPage=v136QrOperationLotPageCore;
-if(typeof v136QrSaveLotMovementCore==='function')qrSaveLotMovement=v136QrSaveLotMovementCore;
+if(typeof v136QrSaveLotMovementCore==='function')seikaLayer("qrSaveLotMovement","02-core:reset:v136QrSaveLotMovementCore",function(...a){return v136QrSaveLotMovementCore.apply(this,a)});
 if(typeof v136QrLotDetailCore==='function')qrLotDetail=v136QrLotDetailCore;
 if(typeof v136V135DefaultsHtmlCore==='function')v135DefaultsHtml=v136V135DefaultsHtmlCore;
 if(typeof v136V135ReadDefaultsCore==='function')v135ReadDefaults=v136V135ReadDefaultsCore;
@@ -5234,7 +5234,7 @@ function v1144ReturnToOutboundHistory(){v1144OutboundDetailReturn=false;return v
 function v1144OutboundSummary(rows,total){const groups=new Map;for(const r of rows){const k=`${r.item_name||'-'}\u0000${r.unit||''}`;const x=groups.get(k)||{item:r.item_name||'-',unit:r.unit||'',qty:0,weight:0,hasWeight:false,count:0};x.qty+=Number(r.qty||0);if(r.weight!==null&&r.weight!==undefined){x.weight+=Number(r.weight);x.hasWeight=true}x.count++;groups.set(k,x)}return `<div class="card"><b>日次集計</b><div class="small">明細 ${Number(total||rows.length).toLocaleString()}件（表示 ${rows.length.toLocaleString()}件）</div><div style="display:grid;gap:7px;margin-top:9px">${[...groups.values()].map(x=>`<div class="box"><b>${esc(x.item)}</b><span>${fmt(x.qty)} ${esc(x.unit)} / ${x.hasWeight?fmt(x.weight)+'kg':'重量未確定'} / ${x.count}件</span></div>`).join('')}</div></div>`}
 async function v1144LoadOutboundHistory(append=false){const destination=document.getElementById('v1144OutboundDestination')?.value||'',date=document.getElementById('v1144OutboundDate')?.value||todayKey(),include=!!document.getElementById('v1144OutboundCancelled')?.checked,offset=append?v1144OutboundState.offset:0,token=++v1144OutboundRequestToken,box=document.getElementById('v1144OutboundResults');if(box&&!append)box.innerHTML='<div class="notice">QR出庫履歴を読み込み中...</div>';try{const ans=await callRpc('list_qr_outbound_history_v1144',{p_destination:destination||null,p_work_date:date,p_include_cancelled:include,p_limit:100,p_offset:offset});if(token!==v1144OutboundRequestToken)return;const rows=Array.isArray(ans?.rows)?ans.rows:[],next=append?[...v1144OutboundState.rows,...rows]:rows;v1144OutboundState={destinations:[...new Set([...(QR_OUT_DESTINATIONS||[]),...(ans?.destinations||[])])],rows:next,total:Number(ans?.total_count||0),offset:offset+rows.length,destination,date,includeCancelled:include};const select=document.getElementById('v1144OutboundDestination');if(select){const value=destination;select.innerHTML='<option value="">全出庫先</option>'+v1144OutboundState.destinations.map(x=>`<option value="${esc(x)}" ${x===value?'selected':''}>${esc(x)}</option>`).join('')}if(box)box.innerHTML=v1144OutboundSummary(next,v1144OutboundState.total,ans?.summary_rows)+v1144OutboundCards(next)+(next.length<v1144OutboundState.total?'<button class="btn btn2" style="width:100%" data-seika-click-action="v1144LoadOutboundHistory" data-seika-click-args="%5Btrue%5D">さらに読み込む</button>':'')}catch(e){if(token!==v1144OutboundRequestToken)return;if(box)box.innerHTML=`<div class="err">出庫履歴を取得できませんでした。<br>${esc(e?.message||e)}<button class="btn btn2" style="width:100%;margin-top:10px" data-seika-click-action="v1144LoadOutboundHistory" data-seika-click-args="%5Bfalse%5D">再読込</button></div>`}}
 function v1144QrOutboundHistoryPage(state={}){setScreen('v1144QrOutboundHistoryPage');const defaultDest=state.destination??v1144OutboundState.destination??'深谷',date=state.date??v1144OutboundState.date??todayKey(),include=state.includeCancelled??v1144OutboundState.includeCancelled??false,options=[...new Set([defaultDest,...QR_OUT_DESTINATIONS])];pageShell('QR出庫履歴','出庫先 → 日付 → 全品目の順で確認します。取消済みは通常表示から除外します。',`<div class="card"><label class="label">出庫先</label><select id="v1144OutboundDestination" class="input">${options.map(x=>`<option value="${esc(x)}" ${x===defaultDest?'selected':''}>${esc(x)}</option>`).join('')}</select><label class="label" style="margin-top:10px">日付</label><input id="v1144OutboundDate" class="input" type="date" value="${esc(date)}"><label class="switch" style="margin-top:10px"><input id="v1144OutboundCancelled" type="checkbox" ${include?'checked':''}> 取消済みを含める</label><button class="btn blue" style="width:100%;margin-top:12px" data-seika-click-action="v1144LoadOutboundHistory" data-seika-click-args="%5Bfalse%5D">表示</button></div><div id="v1144OutboundResults" aria-live="polite"><div class="notice">表示を押すと、その日の全品目を確認できます。</div></div>`);if(state.autoLoad!==false)v1144LoadOutboundHistory(false)}
-const v1144QrSaveLotMovementBase=qrSaveLotMovement;qrSaveLotMovement=async function(kind,q){if(kind==='out'){const destination=document.getElementById('qrMoveDestination')?.value||'',timing=document.getElementById('qrShipTiming')?.value||'',lot=await qrFindLot(q).catch(()=>null);if(!destination)return (typeof v161FocusField==='function'?v161FocusField('qrMoveDestination','出庫先を選択してください。'):alert('出庫先を選択してください。'));if(!c163NoTiming(destination)&&!timing)return (typeof v161FocusField==='function'?v161FocusField('qrShipTiming','出庫区分を選択してください。'):alert('出庫区分を選択してください。'));if(c163IsReturnDest(destination)&&!(document.getElementById('qrMoveMemo')?.value||'').trim())return (typeof v161FocusField==='function'?v161FocusField('qrMoveMemo',C163_RETURN_MEMO_MSG):alert(C163_RETURN_MEMO_MSG));if(lot&&!confirm(`QR出庫の確認\n\n品目：${lot.item_name}\n数量：${document.getElementById('qrMoveQty')?.value||'-'} ${lot.unit||''}\n出庫先：${destination}\n日付：${todayKey()}\n区分：${hqTimingLabelG(timing)||(c163IsReturnDest(destination)?'返品':'廃棄')}\n\n登録しますか？`))return}return v1144QrSaveLotMovementBase(kind,q)};
+const v1144QrSaveLotMovementBase=seikaLayerCurrent("qrSaveLotMovement");seikaLayer("qrSaveLotMovement","02-core:v1144QrSaveLotMovementBase",async function(kind,q){if(kind==='out'){const destination=document.getElementById('qrMoveDestination')?.value||'',timing=document.getElementById('qrShipTiming')?.value||'',lot=await qrFindLot(q).catch(()=>null);if(!destination)return (typeof v161FocusField==='function'?v161FocusField('qrMoveDestination','出庫先を選択してください。'):alert('出庫先を選択してください。'));if(!c163NoTiming(destination)&&!timing)return (typeof v161FocusField==='function'?v161FocusField('qrShipTiming','出庫区分を選択してください。'):alert('出庫区分を選択してください。'));if(c163IsReturnDest(destination)&&!(document.getElementById('qrMoveMemo')?.value||'').trim())return (typeof v161FocusField==='function'?v161FocusField('qrMoveMemo',C163_RETURN_MEMO_MSG):alert(C163_RETURN_MEMO_MSG));if(lot&&!confirm(`QR出庫の確認\n\n品目：${lot.item_name}\n数量：${document.getElementById('qrMoveQty')?.value||'-'} ${lot.unit||''}\n出庫先：${destination}\n日付：${todayKey()}\n区分：${hqTimingLabelG(timing)||(c163IsReturnDest(destination)?'返品':'廃棄')}\n\n登録しますか？`))return}return v1144QrSaveLotMovementBase(kind,q)});
 
 
 /* ===== v1.144 最終監査修正: 確定重量・v1.136前提・安全な月次削除境界 ===== */
@@ -5858,8 +5858,8 @@ qrRunManualSearch=async function(kind='detail'){
     box.innerHTML=lots.length?`<div class="notice"><b>${esc(itemName||'検索結果')} ${lots.length}件</b><div class="small">入荷日が古い順です。ロット・残数・保管場所を確認して選んでください。</div></div>${lots.map(l=>qrSelectableLotHtml(l,kind)).join('')}`:'<div class="notice">該当ロットがありません。</div>';
   }catch(e){box.innerHTML=`<div class="err">検索に失敗しました。${esc(e.message||e)}</div>`}
 };
-const v1156QrSaveLotMovementCore=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v1156QrSaveLotMovementCore=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","02-core:v1156QrSaveLotMovementCore",async function(kind,q){
   const returnItem=kind==='out'&&v1156QrSearchState.returnEnabled?v1156QrSearchState.itemName:'';
   if(!returnItem)return v1156QrSaveLotMovementCore(kind,q);
   const completeCore=qrOperationCompletePage;
@@ -5868,7 +5868,7 @@ qrSaveLotMovement=async function(kind,q){
     return completeCore(doneKind,doneQ,rpc,wastePriceResult);
   };
   try{return await v1156QrSaveLotMovementCore(kind,q)}finally{qrOperationCompletePage=completeCore}
-};
+});
 function v1156MarketMemoCanonical(name){return v1144MemoNormalizeName(name)}
 function v1156MarketMemoMasterEligible(name){const label=v1156MarketMemoCanonical(name);return !!label&&Object.prototype.hasOwnProperty.call(ITEM_BUYER_MASTER,label)}
 function v1156MarketMemoNormalEligible(item){
