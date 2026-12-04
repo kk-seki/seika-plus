@@ -265,6 +265,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrAutoFillStaff\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c210_confirm_inventory_count_layers(self):
+        """c210：confirmInventoryCount（棚卸しの確定）も1回だけ定義。確定のあとの履歴保存（v1235）も層として最後に重なる。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('confirmInventoryCount')")
+        self.assertEqual(len(ids), 8)
+        self.assertEqual(ids[0], "02-core:v161ConfirmInventoryCountCore")
+        self.assertEqual(ids[-1], "03-inventory:v1235SaveHistoryAfterCount")
+        self.assertTrue(page.evaluate("()=>window.confirmInventoryCount===confirmInventoryCount"))
+        page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;historyTablesReady=true;window.saveHistoryTablesNow=async()=>{__log.push('history')};
+          db.inventoryCounts={sessions:[{id:'S2',room:'room3',status:'入力完了',entries:{},lines:[],createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'}]}}""")
+        page.evaluate("()=>confirmInventoryCount('S2')")
+        page.wait_for_function("()=>__log.includes('history')")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?confirmInventoryCount\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

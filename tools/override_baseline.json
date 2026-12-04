@@ -11,7 +11,6 @@
  "canInventoryCountView": 2,
  "canViewMemo": 2,
  "cloudPayloadBase": 4,
- "confirmInventoryCount": 8,
  "confirmInventoryCountTest": 2,
  "countActiveForRoom": 3,
  "countEditable": 3,
