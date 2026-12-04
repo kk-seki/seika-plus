@@ -182,6 +182,28 @@ window.hqItemRuleOf=n=>['キャベツ','白菜','紫キャベツ'].includes(Stri
         self.assertNotEqual(first['p_operation_id'], second['p_operation_id'])
         self.assertEqual(second['p_report']['materials'][0]['qty'], 4)
 
+    def c217_open(self, patch):
+        import re as _re
+        src = (ROOT / 'js/04-honsha.js').read_text(encoding='utf-8')
+        funcs = "\n".join(_re.search(r"^function %s\(.*$" % n, src, _re.M).group(0) for n in ("h2C217CanUndo", "h2C217UndoHtml"))
+        page = self.open_app("hq_prep")
+        page.evaluate("""(code)=>{const btnAttr=(n,a)=>'data-c217="'+n+'"';const f=new Function('btnAttr',code+';return {h2C217CanUndo,h2C217UndoHtml}');Object.assign(window,f(btnAttr))}""", funcs)
+        page.evaluate("""(patch)=>{const original=window.__h2.h2Works;window.__h2.h2Works=async q=>(await original(q)).map(w=>w.id==='C120'?{...w,...patch}:w)}""", patch)
+        page.evaluate("()=>c117ReportPage('C120')")
+        page.locator("#c203-basic").wait_for()
+        return page
+
+    def test_c217_undo_button_and_blank_yield_before_save(self):
+        page = self.c217_open({'status': '入力待ち', 'report_entered_at': None, 'outputs': [{'master_id': 'P1', 'name': '1/4芯', 'yield_kg': 0}]})
+        self.assertEqual(page.locator("button[data-c217='h2C217UndoEnd']").count(), 1)
+        self.assertIn("作業終了を取り消して作業に戻る", page.locator("body").inner_text())
+        self.assertEqual(page.locator(".c117OutputYield").first.input_value(), "")
+
+    def test_c217_no_undo_after_report_saved_and_saved_zero_stays(self):
+        page = self.c217_open({'status': '完了', 'report_entered_at': '2026-11-12T03:00:00Z', 'outputs': [{'master_id': 'P1', 'name': '1/4芯', 'yield_kg': 0}]})
+        self.assertEqual(page.locator("button[data-c217='h2C217UndoEnd']").count(), 0)
+        self.assertEqual(page.locator(".c117OutputYield").first.input_value(), "0")
+
     def test_c120_confirmed_employee_edit_and_refreshes_candidates(self):
         page = self.open_app("hq_worker")
         page.evaluate("""()=>{const original=window.__h2.h2Works;window.__h2.h2Works=async q=>(await original(q)).map(w=>w.id==='C120'?{...w,review_status:'confirmed',confirm_status:'確定'}:w)}""")
