@@ -5,6 +5,7 @@
    - const X=f（または window.f）は seikaLayerCurrent("f") に置き換える（その時点の層ぜんぶ＝前の版の f と同じ）。
    - f=function…（または window.f=function…）は seikaLayer("f","X",function…) に置き換える（X は直前に取った名前）。
    - window.f=f の文は不要なので消す。
+   - （c205）f=window.f のような同じ関数どうしの代入も消す。
    - （c204）X=f の取り置きも seikaLayerCurrent("f") に。f=X（前の版に戻す）は X を呼ぶだけの層にする。 */
 const fs=require('fs');const path=require('path');
 const R=p=>{for(const b of ['/opt/npm-tools/node_modules/','/opt/node-tools/node_modules/',''])try{return require(b+p)}catch(e){}};
@@ -22,7 +23,7 @@ for(const f of order){const file=path.join(dir,f);let src=fs.readFileSync(file,'
   AssignmentExpression(n,anc){
    /* c204：X=f（宣言でない取り置き）も const X=f と同じ。f=X（前に取り置いた版に戻す）は、その版を呼ぶだけの層にする */
    if(!isName(n.left)){if(isName(n.right)&&n.left.type==='Identifier')nodes.push({t:'cap2',n});return}
-   if(n.right.type==='Identifier'&&n.right.name===fname){const p=anc[anc.length-2];nodes.push({t:'drop',n,stmt:p&&p.type==='ExpressionStatement'&&p.expression===n?p:null})}
+   if(isName(n.right)){const p=anc[anc.length-2];nodes.push({t:'drop',n,stmt:p&&p.type==='ExpressionStatement'&&p.expression===n?p:null})}
    else if(/Function/.test(n.right.type))nodes.push({t:'layer',n});
    else if(n.right.type==='Identifier')nodes.push({t:'reset',n});
    else throw new Error(`${f}: 形の違う代入があります（手で直してください）`)}

@@ -170,6 +170,31 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrSaveLotMovement\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c205_qr_save_lot_layers(self):
+        """c205：qrSaveLot（QR入庫の保存）も1回だけ定義。仕入先・単協の確認（c130）も層として最後に重なり、保存が届く。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrSaveLot')")
+        self.assertEqual(len(ids), 11)
+        self.assertEqual(ids[0], "02-core:v161QrSaveLotCore")
+        self.assertEqual(ids[-2], "03-inventory:v1310SaveLotBase")
+        self.assertEqual(ids[-1], "27-c130-party-gap:c130WrapSave")
+        self.assertTrue(page.evaluate("()=>window.qrSaveLot===qrSaveLot&&typeof seikaBase_qrSaveLot==='function'"))
+        page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;__T.qr_lots=[];
+          const b=callRpc;callRpc=async(n,a)=>{__log.push(n);if(n==='set_qr_party_name_v1280')return {ok:true};if(n==='create_qr_lot_v185')return {ok:true,lot:{id:'22222222-2222-2222-2222-222222222222',qr_key:'NEWQ',lot_no:'L-NEW',item_name:'キャベツ',current_qty:10,unit:'ケース',status:'在庫あり'}};return b(n,a)}}""")
+        page.evaluate("()=>qrCreatePage()")
+        page.wait_for_timeout(800)
+        page.evaluate("""()=>{const set=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};
+          set('qrItemName','キャベツ');set('qrSupplier','冨田農園');set('qrOrigin','茨城');set('qrQty','10');set('qrPackWeight','10');
+          for(const s of document.querySelectorAll('select'))if(!s.value&&s.options.length>1){s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}))}}""")
+        page.evaluate("()=>qrSaveLot()")
+        page.wait_for_function("()=>__log.includes('create_qr_lot_v185')")
+        self.assertLess(page.evaluate("()=>__log.indexOf('set_qr_party_name_v1280')"), page.evaluate("()=>__log.indexOf('create_qr_lot_v185')"))
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrSaveLot\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
