@@ -231,6 +231,24 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?qrOperationLotPage\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c208_inventory_count_page_layers(self):
+        """c208：inventoryCountPage（棚卸しの入力画面）も1回だけ定義し、9個の上書きを層として登録。月末棚卸しと旧仕様の閲覧が開く。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('inventoryCountPage')")
+        self.assertEqual(len(ids), 9)
+        self.assertEqual(ids[0], "02-core:v120InventoryCountPageCore")
+        self.assertEqual(ids[-1], "03-inventory:v188InventoryCountPageLegacy")
+        page.evaluate("""()=>{db.inventoryCounts={sessions:[{id:'S1',room:'room2',status:'入力中',monthEndMode:V188_COUNT_MODE,targetMonth:'2026-11',entries:{},lines:[],createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'},
+          {id:'S2',room:'room3',status:'入力中',entries:{},lines:[],createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'}]};inventoryCountPage('S1')}""")
+        page.wait_for_function("()=>currentScreen==='v188CountPage'&&document.body.innerText.includes('2026年11月末')")
+        page.evaluate("()=>inventoryCountPage('S2')")
+        page.wait_for_function("()=>document.body.innerText.includes('閲覧専用')")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?inventoryCountPage\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
