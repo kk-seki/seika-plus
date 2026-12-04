@@ -249,6 +249,22 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?inventoryCountPage\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c209_qr_auto_fill_staff_layers(self):
+        """c209：qrAutoFillStaff（品目から仕入れ担当を自動で入れる）も1回だけ定義し、8個の上書きを層として登録。品目を選ぶと担当が入る。"""
+        import re
+        page = self.open_app("worker")
+        ids = page.evaluate("()=>seikaLayerIds('qrAutoFillStaff')")
+        self.assertEqual(len(ids), 8)
+        self.assertEqual(ids[-1], "07-c56-qr-storage:c56FillBase")
+        page.evaluate("()=>qrCreatePage()")
+        page.wait_for_selector('#qrItemName')
+        page.evaluate("""()=>{const e=document.getElementById('qrItemName');e.value='キャベツ';e.dispatchEvent(new Event('change',{bubbles:true}));qrAutoFillStaff()}""")
+        page.wait_for_function("()=>document.getElementById('qrPurchaseStaff').value!==''")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?qrAutoFillStaff\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

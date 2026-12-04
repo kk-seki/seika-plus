@@ -10,9 +10,9 @@ function c56ApplyStorage(){
  let note=document.getElementById("c56LocNote");if(!note){loc.insertAdjacentHTML("beforebegin",`<div id="c56LocNote" class="small" style="margin:0 0 4px;color:#0f766e;font-weight:700"></div>`);note=document.getElementById("c56LocNote")}
  note.textContent=v?"品目の設定から自動で入れました（違うときは選び直し）":"";note.style.display=v?"block":"none";
 }
-const c56FillBase=window.qrAutoFillStaff;
-window.qrAutoFillStaff=function(){const r=c56FillBase?.apply(this,arguments);try{c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r};
-try{qrAutoFillStaff=window.qrAutoFillStaff}catch(e){}
+const c56FillBase=seikaLayerCurrent("qrAutoFillStaff");
+seikaLayer("qrAutoFillStaff","07-c56-qr-storage:c56FillBase",function(){const r=c56FillBase?.apply(this,arguments);try{c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r});
+try{}catch(e){}
 const c56CreateBase=seikaLayerCurrent("qrCreatePage");
 seikaLayer("qrCreatePage","07-c56-qr-storage:c56CreateBase",async function(){const r=await c56CreateBase.apply(this,arguments);try{const item=document.getElementById("qrItemName");if(item&&!item.dataset.c56){item.dataset.c56="1";["input","change"].forEach(t=>item.addEventListener(t,c56ApplyStorage))}c56ApplyStorage()}catch(e){console.warn("[保管場所]",e)}return r});
 try{}catch(e){}
