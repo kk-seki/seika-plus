@@ -35,7 +35,18 @@ function hqLotQtyText(l,qty=l?.current_qty){const unit=l?.unit==="kg"?"kg":"ケ�
 function hqDateLabel(d){if(!d)return"-";const x=new Date(String(d).slice(0,10)+"T00:00:00");return `${x.getMonth()+1}月${x.getDate()}日（${"日月火水木金土"[x.getDay()]}）`}
 window.hqCaseKgText=hqCaseKgText;
 function hqToday(){return ymdKey(new Date)}
-function hqErr(e){let s=String(e?.message||e||"");try{const o=JSON.parse(s);s=o.message||s}catch(_){}return s}
+function hqErr(e){let s=String(e?.message||e||"");try{const o=JSON.parse(s);s=o.message||s}catch(_){}return hqFriendlyErr(s)}
+/* c203：エラーをわかる言葉に（コードだけ・英語だけのものを、何をすればよいかの文に） */
+function hqFriendlyErr(raw){let s=String(raw||"").trim();try{const o=JSON.parse(s);s=String(o.message||o.error||s)}catch(_){}
+ if(!s)return "うまくいきませんでした。もう一度押してください。";
+ if(/Failed to fetch|NetworkError|Load failed|network|ERR_INTERNET|通信エラー/i.test(s))return "通信できませんでした。Wi‑Fiのつながる場所で、もう一度押してください。";
+ if(/JWT|token.*expired|not authenticated|401/i.test(s))return "ログインの期限が切れました。画面を開き直して、もう一度ログインしてください。";
+ if(/57014|statement timeout|timed? ?out/i.test(s))return "時間がかかりすぎて止まりました。少し待って、もう一度押してください。";
+ if(/permission denied|42501|権限がありません/i.test(s))return "この操作をする権限がありません。本社社員か管理者に頼んでください。";
+ const jp=s.replace(/^(ERROR|Error|error)\s*:\s*/,"").replace(/\b(P0001|PGRST\d+|[0-9A-Z]{5})\s*:?\s*/g,"").trim();
+ if(/[ぁ-んァ-ヶ一-龥]/.test(jp))return jp;
+ return `うまく保存できませんでした。もう一度押してください。続くときは、この画面の写真を平田さんに送ってください。（${s.slice(0,60)}）`}
+window.hqFriendlyErr=hqFriendlyErr;
 async function hqRpc(name,args){return callRpc(name,args)}
 function hqPackOf(l){const p=String(l?.slip_pack||"").trim();return p||(l?.pack_weight||"")}
 function hqPackNorm(v){const s=String(v??"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));if(!s)return{ok:true,pack:""};if(/^[-−ー]/.test(s))return{ok:false,msg:"入数は0より大きく1000より小さい数字で入れてください"};const m=s.match(/^([0-9.]+)\s*(kg|㎏|ｋｇ|キロ)?$/i);if(m){const n=Number(m[1]);if(!(n>0&&n<1000))return{ok:false,msg:"入数は0より大きく1000より小さい数字で入れてください"};return{ok:true,pack:`${m[1]}kg`}}return s.length>20?{ok:false,msg:"入数は20文字以内で入れてください"}:{ok:true,pack:s}}
@@ -1148,7 +1159,7 @@ async function hqPrepNew(kind="下処理",keep=false){
  if(!keep||!NW||NW.kind!==kind)nwReset(kind);
  setScreen("hqPrepNew",[kind]);
  const title=kind==="下処理"?"新しい下処理":kind==="清掃"?"清掃だけ始める":"ほかの作業を始める";
- pageShell(title,"原料はQR、作業する人は一覧から選びます",`<div id="h2NwSteps"></div><div id="h2NwReader" style="width:100%;background:#0f172a;border-radius:14px"></div><div class="small" style="margin:6px 0 10px">${kind==='下処理'?'原料の貼り紙のQRを読み取ります。スタッフ選択に進むとカメラは止まります。':'作業する人を一覧から選びます。'}スタッフQRはボタンを押して1人ずつ読み取れます。</div><div id="h2NwBody">${h2Loading()}</div>`);
+ pageShell(title,"原料はQR、作業する人は一覧から選びます",`<div id="h2NwSteps"></div><div id="h2NwReader" style="width:100%;background:#0f172a;border-radius:14px"></div><div class="small" style="margin:6px 0 10px">${kind==='下処理'?'原料の貼り紙のQRを読み取ります。1つ読むとカメラが止まります（同じQRを2回読まないため）。':'作業する人を一覧から選びます。'}スタッフQRはボタンを押して1人ずつ読み取れます。</div><div id="h2NwBody">${h2Loading()}</div>`);
  let masters=[],places=[],staff=[],tasks=[],lots=[];
  try{[masters,places,staff,tasks,lots]=await Promise.all([h2Masters(),h2Places(),h2Staff(),h2Tasks(),kind==="下処理"?r2('hq_prep_available_lots_v1199c117',{p_work_id:null}):Promise.resolve([])])}
  catch(e){return h2Set("h2NwBody",`<div class="err">${esc(h2Err(e))}</div><div class="notice">019のSQLが未実行の可能性があります。</div>`)}
@@ -1188,7 +1199,7 @@ function nwRender(){
  const pickKeep=h2PickKeep("#h2NwBody"),freeStaff=staff.filter(x=>!NW.staff.some(y=>y.id===x.id));
  h2Set("h2NwSteps",`<div class="h2Steps">${steps.join("")}<span class="${ready?"on":""}">${k==="清掃"?"清掃開始":"作業開始"}</span></div>`);
  const html=`${k==="下処理"?`<div class="card"><b>① 原料</b><div style="margin-top:6px">${NW.lots.map(l=>`<span class="h2Chip">${esc(l.item_name)} ${esc(l.lot_no)}<button ${btnAttr("h2NwDelLot",[l.id])}>×</button></span>`).join("")||'<span class="small">まだありません（QRを読み取ってください）</span>'}</div>
-  <button class="btn btn2" style="width:100%;margin-top:8px" ${btnAttr('h2NwMaterialCamera',[])}>原料QRを読む</button><button class="btn btn2" style="width:100%;margin-top:6px" ${btnAttr('h2NwMaterialCameraClose',[])}>カメラを閉じる</button>${lotOpts?`<select class="input" style="margin-top:6px" ${seikaEventAttrs("change","h2NwAddLot",[{__seikaValue:true}])}><option value="">一覧から選ぶ（QRが読めないとき）</option>${lotOpts}</select>`:''}</div>
+  <button class="btn btn2" style="width:100%;margin-top:8px" ${btnAttr('h2NwMaterialCamera',[])}>原料QRを1つ読む</button><div class="small">原料QRは1つ読むとカメラが止まります。次の原料は、もう一度ボタンを押してください。</div><button class="btn btn2" style="width:100%;margin-top:6px" ${btnAttr('h2NwMaterialCameraClose',[])}>カメラを閉じる</button>${lotOpts?`<select class="input" style="margin-top:6px" ${seikaEventAttrs("change","h2NwAddLot",[{__seikaValue:true}])}><option value="">一覧から選ぶ（QRが読めないとき）</option>${lotOpts}</select>`:''}</div>
  <div class="card"><b>② 仕掛品（同じ原料品目なら複数選択できます）</b>${!item?'<div class="small">先に原料を選んでください。</div>':`<div class="h2Tabs" style="margin-top:6px">${cands.map(m=>`<button class="btn ${NW.masterIds.includes(m.id)?"hqBtnPrep":"btn2"}" ${btnAttr("h2NwToggleOutput",[m.id])}>${esc(m.name)}</button>`).join("")||'<span class="small">マスタの候補はありません。</span>'}</div><label class="label" style="margin-top:10px">マスタにない仕掛品名（必要なときだけ）</label><input id="h2NwCustomOutput" class="input" value="${esc(NW.customOutput)}" placeholder="例：カットキャベツ" ${seikaEventAttrs("input","h2NwSetCustomOutput",[{__seikaValue:true}])}><div class="small">手入力した仕掛品は今回だけ保存します。下処理マスタには追加しません。使用期限は2日です。</div>`}</div>
  <div class="card"><label class="label"><b>開始時刻（日本時間）</b></label><input id="h2NwStartedAt" type="datetime-local" class="input" value="${esc(NW.startedLocal)}" ${seikaEventAttrs("change","h2NwStartedAt",[{__seikaValue:true}])}><div class="small">作業を始める前なら、正しい開始時刻に直せます。</div></div>`:""}
  ${k==="作業"?`<div class="card"><b>① 作業名</b><div class="h2Tabs" style="margin-top:6px">${tasks.filter(t=>t.kind==="作業").map(t=>`<button class="btn ${NW.task===t.name?"hqBtnPrep":"btn2"}" ${btnAttr("h2NwSet",["task",t.name])}>${esc(t.name)}</button>`).join("")||'<span class="small">作業名がありません。本社社員が「スタッフQR → 作業名・作業場所」で追加します。</span>'}</div></div>`:""}
@@ -1200,7 +1211,7 @@ function nwRender(){
 }
 async function h2NwMaterialCamera(){
  if(!h2CanPrep()||!NW||NW.kind!=='下処理')return;
- return h2StartReader('h2NwReader',k=>nwScan(k),{expect:'material'});
+ return h2StartReader('h2NwReader',k=>nwScan(k),{once:true,expect:'material'});
 }
 async function h2NwMaterialCameraClose(){await h2StopReader()}
 async function h2NwStaffCamera(){
@@ -1498,10 +1509,13 @@ async function h2C120WorkPage(w,mem,mats,msg='',pauses=[]){
 }
 function h2C120KnownFailure(value){let x=value;try{if(typeof value?.message==='string')x=JSON.parse(value.message)}catch(_){ }return !!(x&&typeof x.code==='string'&&/^(P0001|42501|22[A-Z0-9]{3}|23[A-Z0-9]{3}|PGRST202)$/.test(x.code))}
 function h2C120SetEndExpected(id,updatedAt){const b=document.getElementById('c120EndButton');if(!b||!updatedAt)return;const args=[id,updatedAt];b.setAttribute('data-seika-click-args',encodeURIComponent(JSON.stringify(args)))}
+/* c203：作業終了の前に、どこが合わないかを名前つきで出す（サーバーの「作業者の開始・終了時刻を確認してください」だけでは分からないため） */
+function h2C203EndProblems(w,mem,ended){const out=[],e=Date.parse(ended),hm=v=>{try{return time2(v)}catch(_){return String(v||'').slice(11,16)}};if(!(e>Date.parse(w.started_at)))out.push(`終了時刻が、作業の開始（${hm(w.started_at)}）より前になっています。終了時刻を直してください。`);if(e>Date.now()+60000)out.push('終了時刻が、いまより後（未来）になっています。終了時刻を直してください。');for(const m of mem||[]){if(m.phase!=='作業')continue;const nm=m.staff_name||'作業者';if(m.start_at&&Date.parse(m.start_at)>=e)out.push(`${nm}さんの入った時刻（${hm(m.start_at)}）が、終了時刻より後です。「時間を直す」で直すか、終了時刻を遅くしてください。`);else if(m.end_at&&Date.parse(m.end_at)>e)out.push(`${nm}さんの抜けた時刻（${hm(m.end_at)}）が、終了時刻より後です。「時間を直す」で直すか、終了時刻を遅くしてください。`)}return out}
 async function h2C120End(id,expected){
  if(!h2CanPrep()||H2.busy)return;if(document.getElementById('c112Materials')?.dataset.dirty)return alert('先に、入力した使用数を保存してください');
  const w=(await h2Works(`select=*&id=eq.${id}&limit=1`))[0];if(!w||w.pause_kind==='中断')return alert('中断中は、再開してから終了してください');let breakNote='';if(w.pause_kind==='休憩'){let mem=[];try{mem=await h2Members([id])}catch(_){}const names=h2C137OnBreak(mem);breakNote=`\n\n休憩中の人（${names.join('・')||'—'}）は、休憩に入った時刻で作業を抜けたことにします。`}
  const endedLocal=h2Val('c120EndedAt'),ended=h2JstIso(endedLocal);if(!ended)return alert('終了時刻を正しく入れてください');
+ {let mem=[];try{mem=await h2Members([id])}catch(_){}const bad=h2C203EndProblems(w,mem,ended);if(bad.length)return alert(`作業終了できません。次を直してください。\n\n${bad.map((x,i)=>`${i+1}. ${x}`).join('\n')}`)}
  const previous=C120_END?.id===id?C120_END:null;if(previous&&previous.endedLocal!==endedLocal&&previous.attempt)return alert('前回の終了結果を確認するため、前回と同じ内容で再試行してください。変更する場合は画面を開き直してください');
  const state=previous||{id,op:newId(),expected,endedLocal,attempt:null};const args={p_work_id:id,p_operation_id:state.op,p_expected_updated_at:state.expected,p_ended_at:ended},fingerprint=JSON.stringify(args);
  if(state.attempt&&state.attempt!==fingerprint)return alert('前回の終了結果を確認するため、前回と同じ内容で再試行してください。変更する場合は画面を開き直してください');
@@ -1584,7 +1598,7 @@ async function h2AddMaterialOpen(id){
   if(!rows[0])return alert("この原料は見つかりません");
   if(!await h2ScanConfirm({title:`${rows[0].item_name} を追加しますか？`,sub:`ロットNo ${rows[0].lot_no||""}`}))return;
   return h2AddMaterial(id,rows[0].id);
- },{expect:'material'});
+ },{once:true,expect:'material'});
 }
 async function h2AddMaterialClose(){await h2StopReader();document.getElementById("c112AddBox")?.replaceChildren()}
 async function h2AddMaterialSelected(id){const lotId=h2Val("c112Lot");if(!lotId)return alert("原料を選んでください");return h2AddMaterial(id,lotId)}
@@ -2686,7 +2700,7 @@ Object.assign(window,{h2DiffAck,h2OpenHqQuality});
 try{
  const G={
   qrRead:{title:"QRを読むときの決まり（まちがい防止）",where:"スタッフQR・原料QR・操作用QRを読む画面すべて",steps:["カメラの上に出る色つきの帯を見ます。青は「スタッフのQR」、緑は「原料の貼り紙のQR」、茶色は「操作用QR」です。いま読むものと同じ種類のQRだけを読みます。","スタッフQRの一覧ボードは、たくさんのQRが並んでいます。自分のQRだけが、カメラの枠の中に入るように近づけます。","読めると、大きな画面に「〇〇さんを追加しました」と名前が出ます。自分の名前かどうか、必ず見ます。","違う人の名前が出たときは、「取り消す」を押します。自動でもう一度カメラが開くので、読み直します。","種類のちがうQRを読むと、赤い画面で「〇〇のQRを読みました」と出て、低い音が鳴ります。登録はされません。「もう一度読む」を押して、正しいQRを読みます。","途中から入る人と、原料を追加するときは、「〇〇さんですか？」「〇〇を追加しますか？」と聞かれます。合っていれば「はい」、違えば「ちがう」を押します。"]},
-  prepStart:{title:"下処理を始める（パートさん）",where:"ホーム（下処理）→「＋ 新しい下処理を始める」",steps:["最初に使う原料の貼り紙のQRを読みます。使う量や、後から使うすべてのロットを最初に決める必要はありません。","仕掛品のボタンを押します。","作業場所のボタンを押します。","班の名前を押して一覧を開き、人にチェックを付けて「選んだ人を追加する」を1回押します。下処理班・ライン班・手切班・機械班・原料班・その他の6つの折りたたみがあります。途中から入る人の追加も同じです。","「作業開始」を押します。原料用カメラでは、スタッフQRや操作用QRは受け付けません。"],check:"ホームの一覧に、作業が緑色で出ます。",caution:"同じ人は、1つの作業にしか入れません。"},
+  prepStart:{title:"下処理を始める（パートさん）",where:"ホーム（下処理）→「＋ 新しい下処理を始める」",steps:["最初に使う原料の貼り紙のQRを読みます。1つ読むとカメラが止まります。ほかの原料も使うときは「原料QRを1つ読む」をもう一度押します。使う量や、後から使うすべてのロットを最初に決める必要はありません。","仕掛品のボタンを押します。","作業場所のボタンを押します。","班の名前を押して一覧を開き、人にチェックを付けて「選んだ人を追加する」を1回押します。下処理班・ライン班・手切班・機械班・原料班・その他の6つの折りたたみがあります。途中から入る人の追加も同じです。","「作業開始」を押します。原料用カメラでは、スタッフQRや操作用QRは受け付けません。"],check:"ホームの一覧に、作業が緑色で出ます。",caution:"同じ人は、1つの作業にしか入れません。"},
   prepEnd:{title:"下処理を終える（パートさん）",where:"ホーム（下処理）→ 作業の「開く」",steps:["「作業終了」を押します。","使った原料の数を確認します。そのロットを全部使い切ったときは「使い切った」を押します。残りの数が自動で入り、下に kg も出ます（ケースは「量目×ケース数」、大型容器は残りの重量）。一部だけ使ったときは、使った数を入れます（大きい容器はkg、それ以外はケース。0.5なども入れられます）。","出来高のkgを入れます。廃棄は、使った原料のkgから出来高を引いて自動で出るので、入力しません。","「保存して ⑨ 清掃へ」を押します。","「⑨ 清掃へ」を押すと、作業した人全員が清掃に移ります（仕掛品ラベルの印刷は、今は使いません）。","清掃が終わったら「清掃終了」を押します。"],check:"作業した人は、全員そろって清掃に移ります。",caution:"確定は本社社員がします。間違えたときは本社社員に言ってください。"},
   prepMaterial:{title:"パレットごとに原料を記録する（パートさん）",where:"作業の画面 →「作業中の原料・使用数」",steps:["「原料のQRを読む」を押し、使うパレット（大型容器は1基）の貼り紙を読みます。QRが読めないときは一覧から選べます。","同じロットを続けて使うときは、残りがあるパレットが先に選ばれます。違うときは「別のパレットにする」を押します。","全部使ったときは「全部使った」。ケース原料で半端が残ったときは「半端が残った」を押し、「開けていない箱」と「開けた箱の残りkg」を入れて「これで記録する」を押します。大型容器は残りkgを入れます。","記録した一覧と合計を確認します。間違いは「取り消す」を押してから、もう一度記録します。数を手で直す必要があるときだけ「数を手で直す」を開きます。"],check:"使ったパレット（基）と、使った数・残りの数が表示されます。",caution:"作業中だけ記録できます。使用数は確定時に在庫へ反映されます。廃棄・出来高・歩留まりは作業全体で記録します。"},
   prepJoin:{title:"途中から入る・抜ける（パートさん）",where:"作業の画面",steps:["途中から入る人：「途中から入る人を追加」を押して一覧から選びます。QRを使う場合は「スタッフQRを1人読む」を押します。","抜ける人：名前の横の「抜ける」を押します。","ほかの作業に移るときは、先に「抜ける」を押します。"],check:"「いまの作業者」に名前が出ます。",caution:""},

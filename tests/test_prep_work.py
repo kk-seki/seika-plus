@@ -356,6 +356,17 @@ class PrepWorkTests(unittest.TestCase):
         self.assertIn("再開", page.evaluate("()=>__alerts.at(-1)"))
         self.assertEqual(self.calls(page, "hq_prep_end_v1199c120"), [])
 
+    def test_c203_end_precheck_names_member_and_time(self):
+        page = self.app("hq_prep")
+        page.evaluate("""()=>{const w=__T.hq_works_v1500.find(x=>x.id==='W1');w.c120_flow=true;w.review_status='draft';const m=__T.hq_work_members_v1500.find(x=>x.work_id==='W1'&&x.staff_id==='S2');m.start_at=new Date(Date.now()+30*60000).toISOString()}""")
+        self.work_page(page, "W1")
+        page.get_by_role("button", name="作業終了して日報へ", exact=True).click()
+        page.wait_for_function("()=>__alerts.length>0")
+        msg = page.evaluate("()=>__alerts.at(-1)")
+        self.assertIn("鈴木 美咲さんの入った時刻", msg)
+        self.assertIn("時間を直す", msg)
+        self.assertEqual(self.calls(page, "hq_prep_end_v1199c120"), [])
+
     def test_c120_end_retry_and_start_custom_field_are_stable(self):
         page = self.app("hq_prep")
         page.evaluate("""()=>{const w=__T.hq_works_v1500.find(x=>x.id==='W1');w.c120_flow=true;w.review_status='draft';w.updated_at='2026-11-12T01:00:00Z'}""")
@@ -363,7 +374,14 @@ class PrepWorkTests(unittest.TestCase):
         page.evaluate("""()=>{let n=0;const base=callRpc;callRpc=async(name,args)=>{if(name==='hq_prep_end_v1199c120'&&n++===0){window.__firstEnd=JSON.parse(JSON.stringify(args));throw new Error(JSON.stringify({code:'P0001',message:'時刻を直してください'}))}return base(name,args)}}""")
         page.get_by_role("button", name="作業終了して日報へ", exact=True).click()
         page.wait_for_function("()=>__alerts.length>0")
-        page.locator("#c120EndedAt").fill("2026-11-12T12:00")
+        # c203：終了時刻が作業の開始より前だと画面で止まるので、開始（45分前）より後で、最初とは違う時刻にする
+        first_local = page.locator("#c120EndedAt").input_value()
+        import datetime as _dt
+        jst_now = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=9)))
+        retry_local = (jst_now - _dt.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M")
+        if retry_local == first_local:
+            retry_local = (jst_now - _dt.timedelta(minutes=11)).strftime("%Y-%m-%dT%H:%M")
+        page.locator("#c120EndedAt").fill(retry_local)
         page.get_by_role("button", name="作業終了して日報へ", exact=True).click()
         page.wait_for_function("()=>__calls.filter(c=>c.n==='hq_prep_end_v1199c120').length===1")
         second = self.calls(page, "hq_prep_end_v1199c120")[0]["a"]
@@ -381,7 +399,7 @@ class PrepWorkTests(unittest.TestCase):
         self.assertFalse(page.locator("#h2NwStart").is_disabled())
         page.evaluate("""()=>{let n=0;const base=callRpc;callRpc=async(name,args)=>{if(name==='hq_prep_start_v1199c120'&&n++===0)throw new Error('network');return base(name,args)}}""")
         page.get_by_role("button", name="作業開始", exact=True).click()
-        page.wait_for_function("()=>__alerts.includes('network')")
+        page.wait_for_function("()=>__alerts.some(a=>a.includes('通信できませんでした'))")  # c203：英語の network は分かる言葉で出す
         page.get_by_role("button", name="作業開始", exact=True).click()
         page.wait_for_function("()=>__calls.filter(c=>c.n==='hq_prep_start_v1199c120').length===1")
         started = self.calls(page, "hq_prep_start_v1199c120")[0]["a"]

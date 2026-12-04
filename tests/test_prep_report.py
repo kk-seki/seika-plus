@@ -86,6 +86,24 @@ window.hqItemRuleOf=n=>['キャベツ','白菜','紫キャベツ'].includes(Stri
         page.wait_for_function("()=>typeof c117ReportPage==='function' && typeof c117ReportSave==='function'")
         return page
 
+    def test_c203_lists_every_missing_item_with_place(self):
+        page = self.open_app()
+        page.evaluate("()=>c117ReportPage(null)")
+        page.locator("#c117Date").wait_for()
+        page.locator("#c117Date").fill("2026-11-12")
+        page.locator("#c117Started").fill("2026-11-12T09:00")
+        page.locator("#c117Ended").fill("2026-11-12T11:00")
+        page.evaluate("()=>c120Review()")
+        box = page.locator("#c117Error")
+        text = box.inner_text()
+        self.assertIn("か所 あります", text)
+        for word in ("作業場所を選んでください", "原料を1つ以上選んでください", "仕掛品を1つ以上選んでください", "作業者を1人以上追加してください"):
+            self.assertIn(word, text)
+        self.assertIn("【作業者】", text)
+        self.assertGreaterEqual(box.get_by_role("button", name="ここを直す").count(), 4)
+        self.assertTrue(page.evaluate("()=>document.getElementById('c203-member').classList.contains('c203Bad')"))
+        self.assertEqual(page.evaluate("()=>__calls.filter(x=>x[0]&&String(x[0]).startsWith('hq_prep_report_save')).length"), 0)
+
     def open_new(self, page):
         page.evaluate("()=>c117ReportPage(null)")
         page.locator("#c117Date").wait_for()
