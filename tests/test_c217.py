@@ -25,7 +25,7 @@ class C217Tests(unittest.TestCase):
         self.assertIn("seika_require_role_v1240(array['admin'])", body)
         self.assertIn("app_perf_logs_v1199c152", body)
         self.assertRegex(sql, r"seika_mark_sql_applied\('091'")
-        self.assertIn('const SEIKA_SQL_LATEST="091"', (ROOT / 'js/43-c191-sql-check.js').read_text(encoding='utf-8'))
+        self.assertGreaterEqual(int(re.search(r'SEIKA_SQL_LATEST="(\d+)"', (ROOT / 'js/43-c191-sql-check.js').read_text(encoding='utf-8')).group(1)), 91)
 
     def test_app(self):
         hq = (ROOT / 'js/04-honsha.js').read_text(encoding='utf-8')

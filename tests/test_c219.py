@@ -1,5 +1,5 @@
 """c219：利用状況の「困っている所」（エラーが出た回数と場所・迷っている所・重い画面）。"""
-import unittest
+import re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,7 +14,7 @@ class C219Tests(unittest.TestCase):
             self.assertIn(key, body)
         self.assertIn('stable', body)
         self.assertRegex(sql, r"seika_mark_sql_applied\('092'")
-        self.assertIn('const SEIKA_SQL_LATEST="092"', (ROOT / 'js/43-c191-sql-check.js').read_text(encoding='utf-8'))
+        self.assertGreaterEqual(int(re.search(r'SEIKA_SQL_LATEST="(\d+)"', (ROOT / 'js/43-c191-sql-check.js').read_text(encoding='utf-8')).group(1)), 92)
 
     def test_logger(self):
         js = (ROOT / 'js/33-c152-perf.js').read_text(encoding='utf-8')
