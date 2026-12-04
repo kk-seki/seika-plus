@@ -321,6 +321,22 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?(v188RolePayload|v1115RenderTrimming)\s*=(?!=)', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c213_language_layers(self):
+        """c213：言葉の切り替え（v138T・v138TextNode・v138TranslateScreen・v138LanguageSwitchHtml・v138RestoreLanguage）も1回だけ定義。
+        ベトナム語・インドネシア語の人の画面が訳される。"""
+        import re
+        page = self.open_app("worker")
+        for f in ('v138T', 'v138TextNode', 'v138TranslateScreen', 'v138LanguageSwitchHtml', 'v138RestoreLanguage'):
+            self.assertGreaterEqual(len(page.evaluate(f"()=>seikaLayerIds('{f}')")), 4, f)
+        page.evaluate("()=>{const u=Object.entries(V202_USER_LANGS);db.userId=(u.find(x=>x[1]==='vi')||[])[0];qrCreatePage()}")
+        page.wait_for_function("()=>document.body.innerText.includes('Nhập hàng QR')")
+        page.evaluate("()=>{const u=Object.entries(V202_USER_LANGS);db.userId=(u.find(x=>x[1]==='id')||[])[0];qrHome()}")
+        page.wait_for_function("()=>document.body.innerText.includes('Pengelolaan stok QR')")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?(v138T|v138TextNode|v138TranslateScreen|v138LanguageSwitchHtml|v138RestoreLanguage)\s*=(?!=)', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
