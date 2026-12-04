@@ -4390,11 +4390,14 @@ async function v1235SaveHistoryAfterCount(){
   catch(e){v188SetHistoryPending(true);setSyncState("未同期","棚卸しの在庫履歴をクラウドへ保存できていません。通信を確認して再送してください");console.error("[棚卸し履歴保存]",e)}
 }
 for(const name of ["v188Confirm","confirmInventoryCount","reverseInventoryCount"]){
-  const base=window[name];if(typeof base!=="function")continue;
+  /* c210：層のしくみ（seikaLayer）にまとめた関数は、層として重ねる（入口を置き換えない） */
+  const layered=typeof SEIKA_LAYERS==="object"&&!!SEIKA_LAYERS[name];
+  const base=layered?seikaLayerCurrent(name):window[name];if(typeof base!=="function")continue;
   const wrapped=async function(...args){const r=await base.apply(this,args);await v1235SaveHistoryAfterCount();return r};
+  if(layered){seikaLayer(name,"03-inventory:v1235SaveHistoryAfterCount",wrapped);continue}
   window[name]=wrapped;
 }
-v188Confirm=window.v188Confirm;confirmInventoryCount=window.confirmInventoryCount;reverseInventoryCount=window.reverseInventoryCount;
+v188Confirm=window.v188Confirm;reverseInventoryCount=window.reverseInventoryCount;
 /* ===== v1.199-c27 QRロット一覧：品目の絞り込みを常にサーバー側で行う ===== */
 function v1235QuoteLike(s){return '"*'+String(s||"").replace(/["\\]/g,"").replace(/[*%,()]/g,"")+'*"'}
 function v1235QrWords(raw){
