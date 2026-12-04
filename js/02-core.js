@@ -1789,10 +1789,10 @@ async function saveWasteRecord(){if(isWasteSaving)return;try{const r=readWasteFo
 ;wasteEntryPage(found?`廃棄を保存しました（${price.match_type||"自動価格"} ${money(unitPrice)}円/kg）`:`廃棄を保存しました（価格は未計算です。廃棄一覧から入力できます）`)}catch(e){alert(e.message)}finally{isWasteSaving=false}}function updateWasteRecord(id){try{const r=readWasteFormEnhanced()
 ;if(!confirm("修正内容を保存しますか？"))return;const t=db.wasteRecords.find(x=>x.id===id);if(!t)throw new Error("廃棄記録が見つかりません");const before={...t}
 ;Object.assign(t,{...r,qty:yen(r.qty),updatedAt:nowIso(),updatedBy:db.user,updatedById:db.userId});addOperationLog("waste_update",before,t);save()
-;wasteListPage("廃棄記録を修正しました")}catch(e){alert(e.message)}}async function qrCreatePage(){if(!canQrOperate())return alert("QR入庫は管理者・青果社員のみです")
+;wasteListPage("廃棄記録を修正しました")}catch(e){alert(e.message)}}async function seikaBase_qrCreatePage(){if(!canQrOperate())return alert("QR入庫は管理者・青果社員のみです")
 ;await qrCreatePageBase();const btn=document.querySelector(".qrEntrySave")
 ;if(btn)btn.insertAdjacentHTML("beforebegin",'<button class="btn btn2" style="width:100%;margin-bottom:10px" data-seika-click-action="qrApplyLatestLotCandidate" data-seika-click-args="%5B%5D">同一品目の直近ロットを候補として反映</button>')
-}async function qrApplyLatestLotCandidate(){if(!canQrOperate())return alert("操作権限がありません")
+};function qrCreatePage(...a){return seikaLayerCall("qrCreatePage",this,a)}async function qrApplyLatestLotCandidate(){if(!canQrOperate())return alert("操作権限がありません")
 ;const name=document.getElementById("qrItemName")?.value.trim();if(!name)return alert("先に品目を入力してください");try{
 const rows=await qrSelect("qr_lots",`select=*&item_name=eq.${encodeURIComponent(name)}&active=eq.true&order=created_at.desc&limit=1`),l=rows[0]
 ;if(!l)return alert("同一品目の直近ロットがありません");document.getElementById("qrSupplier").value=l.supplier||""
@@ -3527,10 +3527,10 @@ const resolved=v1111QrResolveInventoryItemCore(lot);if(resolved.item)return reso
 ;if(label?.classList?.contains("label")&&!label.querySelector(".v1111RequiredMark")&&!String(label.textContent||"").includes("必須"))label.insertAdjacentHTML("beforeend",' <span class="v1111RequiredMark">必須</span>')
 }function v1111MarkQrEntryRequiredFields(){
 [["qrReceivedDate","入庫日"],["qrItemName","品目"],["qrPurchaseStaff","仕入れ担当者"],["qrContainerType","荷姿"],["qrQty","数量"],["qrSupplier","仕入先"],["qrOrigin","産地"],["qrLoc","保管場所"]].forEach(([id,text])=>v1111RequiredLabel(id,text))
-}const v1111QrCreatePageCore=qrCreatePage;qrCreatePage=async function(){const result=await v1111QrCreatePageCore();v1111MarkQrEntryRequiredFields()
+}const v1111QrCreatePageCore=seikaLayerCurrent("qrCreatePage");seikaLayer("qrCreatePage","02-core:v1111QrCreatePageCore",async function(){const result=await v1111QrCreatePageCore();v1111MarkQrEntryRequiredFields()
 ;const pending=localStorage.getItem(V1111_REQUIRED_QUALITY_KEY)||""
 ;if(pending&&v1102CanEvaluate())document.querySelector(".qrCreateForm")?.insertAdjacentHTML("afterbegin",`<div class="card v1111PendingQuality"><b>前回のQR入庫で品質評価が未完了です</b><div class="small">先に品質評価を完了してください。</div><button class="btn red" style="width:100%;margin-top:8px" ${seikaEventAttrs('click','v1102QualityPage',[pending])}>未完了の品質評価へ</button></div>`)
-;return result};const v1111QrRenderContainerFieldsCore=qrRenderContainerFields;qrRenderContainerFields=function(){
+;return result});const v1111QrRenderContainerFieldsCore=qrRenderContainerFields;qrRenderContainerFields=function(){
 const result=v1111QrRenderContainerFieldsCore();v1111MarkQrEntryRequiredFields();return result};function v1111RequiredValue(id,message){
 const element=document.getElementById(id);if(!element)return true;const value=element.value?.trim()||"";return value?true:v161FocusField(id,message)}
 function v1111RequiredPurchaseStaff(message){
@@ -4780,8 +4780,8 @@ function v1144ReadPurchaseStaff(){
   const legacy=String(el.value||'').trim(), match=v1144PurchaseStaffCandidates().find(x=>x.legacy_user_id===legacy);
   return match?{legacy_user_id:match.legacy_user_id,profile_id:match.profile_id,display_name:match.display_name}:{legacy_user_id:null,profile_id:null,display_name:null};
 }
-const v1144QrCreatePageCore=qrCreatePage;
-qrCreatePage=async function(){const result=await v1144QrCreatePageCore();v1144ReplacePurchaseStaffControl();return result;};
+const v1144QrCreatePageCore=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","02-core:v1144QrCreatePageCore",async function(){const result=await v1144QrCreatePageCore();v1144ReplacePurchaseStaffControl();return result;});
 /* 品目を選んだときは、従来の担当マスタ名から候補を一意に選びます。候補外の氏名を入力する余地は残しません。 */
 qrAutoFillStaff=function(){const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;
   const names=qrBuyerNamesForName(item.value), candidates=v1144PurchaseStaffCandidates();
@@ -5079,13 +5079,13 @@ qrAutoFillStaff=function(){
   const mn=document.getElementById('qrManagedNotice');if(mn)mn.innerHTML=qrManagedNotice(itemName);
 };
 /* c135：qrMarkStaffManual の古い定義は、後の定義（js/02-core.js:5145）で置き換わって使われないため削除 */
-const v1144QrCreatePageBuyerFixCore=qrCreatePage;
-qrCreatePage=async function(){
+const v1144QrCreatePageBuyerFixCore=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","02-core:v1144QrCreatePageBuyerFixCore",async function(){
   const result=await v1144QrCreatePageBuyerFixCore();
   v1144ReplacePurchaseStaffControl();
   qrAutoFillStaff();
   return result;
-};
+});
 /* v1.182: このラッパーは後続版のselect/dataset正規化より先に実行される。
    表示valueだけで未設定判定せず、その時点で利用可能な正式担当者解決関数を使う。 */
 const v1144QrSaveLotBuyerFixCore=seikaLayerCurrent("qrSaveLot");
@@ -5165,8 +5165,8 @@ seikaLayer("qrSaveLot","02-core:v1144QrSaveLotBuyerFixCore",async function(){
     const mn=document.getElementById('qrManagedNotice');if(mn)mn.innerHTML=qrManagedNotice(itemName);
   };
   window.qrMarkStaffManual=function(){const el=document.getElementById('qrPurchaseStaff');if(el)el.dataset.manual='1';};
-  const createCore=window.qrCreatePage;
-  window.qrCreatePage=async function(){const r=await createCore();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return r;};
+  const createCore=seikaLayerCurrent("qrCreatePage");
+  seikaLayer("qrCreatePage","02-core:createCore",async function(){const r=await createCore();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return r;});
   const saveQrCore=seikaLayerCurrent("qrSaveLot");
   seikaLayer("qrSaveLot","02-core:saveQrCore",async function(){const info=v1144StaffInfoFromText(document.getElementById('qrPurchaseStaff'));if(info.error){alert(info.error);document.getElementById('qrPurchaseStaff')?.focus();return;}return saveQrCore();});
   const editPageCore=window.qrEditLotPage;

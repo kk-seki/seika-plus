@@ -154,7 +154,7 @@ async function v1178LoadRegisteredUsers(){try{const ans=await callRpc('list_acti
 /* c135：v1144PurchaseStaffOptionHtml の古い定義は、後の定義（js/03-inventory.js:238）で置き換わって使われないため削除 */
 /* c135：v1144ReplacePurchaseStaffControl の古い定義は、後の定義（js/03-inventory.js:340）で置き換わって使われないため削除 */
 window.qrAutoFillStaff=function(){const item=document.getElementById('qrItemName'),staff=document.getElementById('qrPurchaseStaff');if(!item||!staff)return;const name=String(item.value||'').trim();if(staff.dataset.itemName===name)return;const auto=typeof v1144AutoPurchaseStaffForItemName==='function'?v1144AutoPurchaseStaffForItemName(name):null;if(auto)staff.value=auto.legacy_user_id;else staff.value='';staff.dataset.itemName=name;staff.dataset.manual='';const n=document.getElementById('qrStaffNote');if(n)n.textContent=auto?'品目担当を自動設定しました。必要な場合のみ変更してください。':'この品目の仕入れ担当者が未設定です。登録ユーザーから選択してください。';const m=document.getElementById('qrManagedNotice');if(m)m.innerHTML=qrManagedNotice(name);};
-const v1178CreateCore=window.qrCreatePage;window.qrCreatePage=async function(){const r=await v1178CreateCore();await v1178LoadRegisteredUsers();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return r;};
+const v1178CreateCore=seikaLayerCurrent("qrCreatePage");seikaLayer("qrCreatePage","03-inventory:v1178CreateCore",async function(){const r=await v1178CreateCore();await v1178LoadRegisteredUsers();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return r;});
 
 /* ===== v1.179: QR仕入れ担当者の正式氏名・canonical ID完全統一 =====
    profiles / db.users / AUTH_LOGIN_USERS / ローカルfallback の全ソースを同じ規則で正規化する。
@@ -256,8 +256,8 @@ window.qrAutoFillStaff=function(){
   const note=document.getElementById('qrStaffNote');if(note)note.textContent=candidate?'品目担当を自動設定しました。必要な場合のみ変更してください。':'この品目の仕入れ担当者が未設定です。登録ユーザーから選択してください。';
   const managed=document.getElementById('qrManagedNotice');if(managed&&typeof qrManagedNotice==='function')managed.innerHTML=qrManagedNotice(itemName);
 };
-const v1179QrCreatePageCore=window.qrCreatePage;
-window.qrCreatePage=async function(){const result=await v1179QrCreatePageCore();await v1179LoadRegisteredUsers();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return result;};
+const v1179QrCreatePageCore=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","03-inventory:v1179QrCreatePageCore",async function(){const result=await v1179QrCreatePageCore();await v1179LoadRegisteredUsers();v1144ReplacePurchaseStaffControl();qrAutoFillStaff();return result;});
 
 /* ===== v1.180: QR入庫仕入れ担当者の選択状態を保存経路まで固定 =====
    select表示、非同期候補更新、旧保存ラッパーを分離し、選択時の3値をDOM datasetに固定する。 */
@@ -369,8 +369,8 @@ seikaLayer("qrSaveLot","03-inventory:v1180QrSaveLotCore",async function(){
     try{delete window.__v1181QrLotPersisted;}catch(_){window.__v1181QrLotPersisted=false;}
   }
 });
-const v1180QrCreatePageCore=window.qrCreatePage;
-window.qrCreatePage=async function(){const result=await v1180QrCreatePageCore();await v1179LoadRegisteredUsers();const staff=v1144ReplacePurchaseStaffControl();const remembered=v1180ReadStoredStaffState();if(staff&&remembered)v1180ApplyStaffState(staff,remembered,{persist:true});qrAutoFillStaff();return result;};
+const v1180QrCreatePageCore=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","03-inventory:v1180QrCreatePageCore",async function(){const result=await v1180QrCreatePageCore();await v1179LoadRegisteredUsers();const staff=v1144ReplacePurchaseStaffControl();const remembered=v1180ReadStoredStaffState();if(staff&&remembered)v1180ApplyStaffState(staff,remembered,{persist:true});qrAutoFillStaff();return result;});
 
 /* ===== v1.183: QR入庫担当者の表示optionとcanonical IDを保存前に直接整合 ===== */
 window.v1183ResolveQrPurchaseStaff=function(staff){
@@ -431,13 +431,13 @@ function v1184BindQrPurchaseStaff(){
   const markManual=()=>{staff.dataset.manual='1';const info=v1183ResolveQrPurchaseStaff(staff);const note=document.getElementById('qrStaffNote');if(note)note.textContent=info?.display_name?'選択した担当者を入庫ロットと品質評価へ連携します。':'仕入れ担当者を選択してください。';};
   staff.addEventListener('change',markManual);if(staff.tagName==='INPUT')staff.addEventListener('input',markManual);
 }
-const v1184QrCreatePageCore=window.qrCreatePage;
-window.qrCreatePage=async function(){
+const v1184QrCreatePageCore=seikaLayerCurrent("qrCreatePage");
+seikaLayer("qrCreatePage","03-inventory:v1184QrCreatePageCore",async function(){
   const result=await v1184QrCreatePageCore();
   v1184BindQrPurchaseStaff();
   v1184ApplyQrPurchaseStaffForItem({force:true});
   return result;
-};
+});
 function v1184UpsertLocalCountSession(session){
   if(!session?.id)return null;
   db.inventoryCounts=db.inventoryCounts&&typeof db.inventoryCounts==='object'?db.inventoryCounts:{sessions:[]};
