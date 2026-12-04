@@ -2994,13 +2994,13 @@ function c50ReadShip(){
  if(!dayEl.value){typeof v161FocusField==="function"?v161FocusField("c50ShipDay","当日便か翌日便かを選択してください。"):alert("当日便か翌日便かを選択してください。");return false}
  return{run:r.name,time:r.time,day:dayEl.value};
 }
-const c50SaveBase=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const c50SaveBase=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","04-honsha:c50SaveBase",async function(kind,q){
  c50Pending=null;
  if(kind==="out"&&c50ShipDest(document.getElementById("qrMoveDestination")?.value||"")){const ship=c50ReadShip();if(ship===false)return;if(ship)c50Pending=ship}
  try{return await c50SaveBase.apply(this,arguments)}finally{c50Pending=null}
-};
-window.qrSaveLotMovement=qrSaveLotMovement;
+});
+
 function c50Dest(args){return String(args?.p_destination??args?.p_args?.destination??"").trim()}
 const c50RpcBase=seikaRpcCurrent();
 seikaRpcLayer("c50-本社便の情報",async function(name,args){

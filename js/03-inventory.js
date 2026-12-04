@@ -605,8 +605,8 @@ v1143TodayTaskHtml=function(){
 
 /* 3. QR出庫後は、同じ品目のロット一覧（出庫モード）へ直接戻します。 */
 let v187LastOutItemName='',v187LastOutQrKey='';
-const v187QrSaveLotMovementCore=(typeof v1156QrSaveLotMovementCore==='function')?v1156QrSaveLotMovementCore:qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v187QrSaveLotMovementCore=(typeof v1156QrSaveLotMovementCore==='function')?v1156QrSaveLotMovementCore:seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","03-inventory:v187QrSaveLotMovementCore",async function(kind,q){
   if(kind==='out'){
     const lot=await qrFindLot(q).catch(()=>null);
     v187LastOutItemName=String(lot?.item_name||'').trim();
@@ -614,7 +614,7 @@ qrSaveLotMovement=async function(kind,q){
     if(typeof v1156QrSearchState==='object'&&v1156QrSearchState)v1156QrSearchState.returnEnabled=false;
   }
   return await v187QrSaveLotMovementCore(kind,q);
-};
+});
 function v187ContinueCardHtml(item,qrKey){
   return `<div id="v187ContinueCard" class="card notice"><b>続けて処理できます</b><div class="small" style="margin-top:6px">上の一覧から同じ品目の別ロットを選ぶと、そのまま出庫入力へ進みます。</div><div class="mini" style="margin-top:9px">${qrKey?`<button class="btn green" ${seikaEventAttrs('click','qrOperationLotPage',['out',qrKey])}>同じロットを続けて出庫</button>`:''}<button class="btn blue" ${seikaEventAttrs('click','qrCameraPage',['out'])}>別のQRを読む</button><button class="btn btn2" data-seika-click-action="qrHome" data-seika-click-args="%5B%5D">QR在庫管理へ戻る</button></div>${qrKey?`<button class="btn orange" style="width:100%;margin-top:9px" ${seikaEventAttrs('click','cancelLatestQrOperation',[qrKey])}>直前のQR操作を取消</button>`:''}</div>`;
 }
@@ -4599,15 +4599,15 @@ function v1250GuardUse(lot,what){
   callRpc("confirm_qr_lot_storage_check_v1250",{p_lot_id:String(lot.id),p_note:`使用不可/保留を確認して${what}`}).catch(e=>console.warn("[保管期間アラート] 確認記録を保存できません",e));
   return true;
 }
-const v1250SaveMoveBase=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v1250SaveMoveBase=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","03-inventory:v1250SaveMoveBase",async function(kind,q){
   if(kind==="out"){
     const lot=await qrFindLot(q).catch(()=>null);
     if(lot&&!v1250GuardUse(lot,"出庫"))return;
   }
   return v1250SaveMoveBase.apply(this,arguments);
-};
-window.qrSaveLotMovement=qrSaveLotMovement;
+});
+
 const v1250AddTrimBase=v195AddTrimLotObject;
 v195AddTrimLotObject=function(lot){
   if(lot&&!v1250GuardUse(lot,"使用原料に追加"))throw new Error("使用不可/保留のロットのため追加しませんでした");
@@ -5429,8 +5429,8 @@ qrLotAgeInfo=function(l){
 window.qrLotAgeInfo=qrLotAgeInfo;
 
 /* 出庫：使用不可/保留のロットは画面いっぱいの確認 */
-const v1300SaveMoveBase=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v1300SaveMoveBase=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","03-inventory:v1300SaveMoveBase",async function(kind,q){
   if(kind==="out"){
     let lot=null;try{lot=await qrFindLot(q)}catch(e){}
     if(lot&&!(await v1300GuardUseAsync(lot,"出庫")))return;
@@ -5438,8 +5438,8 @@ qrSaveLotMovement=async function(kind,q){
   v1300GuardBypass=true;
   try{return await v1300SaveMoveBase.apply(this,arguments)}
   finally{v1300GuardBypass=false}
-};
-window.qrSaveLotMovement=qrSaveLotMovement;
+});
+
 
 /* 要品質確認の「品質確認済みにする」も同じ強い確認にする */
 v1250ConfirmQuality=async function(lotId,qrKey){
@@ -5693,8 +5693,8 @@ function v1310ReadOpGrades(){
   if(adj&&!list.some((x,i)=>Number(x.qty)!==Number(document.querySelectorAll(".v1310OpGrade")[i].dataset.cur||0)))throw new Error("規格ごとの数が変わっていません");
   return list;
 }
-const v1310SaveMoveBase=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const v1310SaveMoveBase=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","03-inventory:v1310SaveMoveBase",async function(kind,q){
   v1310PendingOp=null;
   if(["out","waste","adjust"].includes(kind)){
     let lot=null;try{lot=await qrFindLot(q)}catch(e){}
@@ -5705,8 +5705,8 @@ qrSaveLotMovement=async function(kind,q){
   }
   try{return await v1310SaveMoveBase.apply(this,arguments)}
   finally{v1310PendingOp=null}
-};
-window.qrSaveLotMovement=qrSaveLotMovement;
+});
+
 
 /* RPCの切り替え：規格別ロットのときは、規格の数も一緒に保存する関数を呼ぶ */
 function v1310GradeLineForOp(args){

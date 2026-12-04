@@ -31,8 +31,8 @@ qrOperationLotPage=async function(kind,q){
 };
 window.qrOperationLotPage=qrOperationLotPage;
 document.addEventListener("change",e=>{if(e.target?.id==="qrMoveDestination")toggle()},true);
-const saveBase=qrSaveLotMovement;
-qrSaveLotMovement=async function(kind,q){
+const saveBase=seikaLayerCurrent("qrSaveLotMovement");
+seikaLayer("qrSaveLotMovement","17-c86-container-weight:saveBase",async function(kind,q){
  pending=null;
  const dest0=document.getElementById("qrMoveDestination")?.value||"";
  if(kind==="out"&&(DESTS.includes(dest0)||HQS.includes(dest0))&&document.getElementById("c86Box")){
@@ -41,8 +41,8 @@ qrSaveLotMovement=async function(kind,q){
   else if(pEl&&pEl.value.trim())pending={pack:packOf(pEl.value)};
  }
  try{return await saveBase.apply(this,arguments)}finally{pending=null}
-};
-window.qrSaveLotMovement=qrSaveLotMovement;
+});
+
 /* すべての出庫（単発・連続・まとめ出庫）で、記録に総重量・入数を付ける */
 const rpcBase=seikaRpcCurrent();
 seikaRpcLayer("c86-大型容器の総重量",async function(name,args){
