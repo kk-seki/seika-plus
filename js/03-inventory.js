@@ -1122,14 +1122,14 @@ function v188Guide(){
 
 /* 同期キュー経路が inventoryCounts を落とすため、棚卸しを操作できる権限のときは必ず含める。
    これを外すと、開始した棚卸しがサーバー側の app_state 上書きで消える。 */
-const v188RolePayloadKeepCounts=v188RolePayload;
-v188RolePayload=function(payload,role=db?.role){
+const v188RolePayloadKeepCounts=seikaLayerCurrent("v188RolePayload");
+seikaLayer("v188RolePayload","03-inventory:v188RolePayloadKeepCounts",function(payload,role=db?.role){
   const out=v188RolePayloadKeepCounts(payload,role);
   if(!out||!payload||typeof payload!=='object')return out;
   if(!['admin','worker'].includes(String(role||'')))return out;
   if(Object.prototype.hasOwnProperty.call(payload,'inventoryCounts'))out.inventoryCounts=payload.inventoryCounts;
   return out;
-};
+});
 /* QR出庫履歴のサーバー関数 list_qr_outbound_history_v1144 が失敗する環境向けの代替取得。
    qr_lot_movements を直接読み、同じ形（rows / destinations / total_count）に整えて返す。 */
 function v192MovementQty(move){
@@ -1806,7 +1806,7 @@ v1115TrimmingTotals=function(){
 };
 window.v1115TrimmingTotals=v1115TrimmingTotals;
 
-v1115RenderTrimming=function(){
+seikaLayer("v1115RenderTrimming","03-inventory:",function(){
   v1115CaptureTrimmingForm();
   const first=v1115Trimming.lots[0],totals=v1115TrimmingTotals();
   const lotCards=v1115Trimming.lots.map(line=>`<div class="card" style="margin:9px 0"><div class="row"><b>${esc(line.itemName)}</b><button class="btn danger" style="padding:6px 9px" ${seikaEventAttrs('click','v1115RemoveTrimLot',[line.id])}>削除</button></div><div class="small">ロット ${esc(line.lotNo||line.qrKey)}（日報の参照用。QR在庫は変更しません）</div><input type="hidden" id="trimLotMode_${line.id}" value="weight"><label class="label" style="margin-top:7px">使用原料 重量kg</label><input id="trimLotAmount_${line.id}" class="input" type="number" step="0.01" inputmode="decimal" min="0" value="${esc(line.amount||'')}" data-seika-input-action="v1115RefreshTrimmingSummary" data-seika-input-args="%5B%5D" placeholder="例：30">${line.unitWeight>0?`<div class="small">参考：1${esc(line.unit)} = ${fmtRounded(line.unitWeight)}kg</div>`:''}</div>`).join('');
@@ -1843,8 +1843,8 @@ v1115RenderTrimming=function(){
 <div style="margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0"><b>⑤ 確認して登録</b></div>
 <label class="label" style="margin-top:6px">メモ（任意）</label><textarea id="trimNote" class="textarea" placeholder="作業内容・特記事項"></textarea>
 <button class="btn green" style="width:100%;margin-top:12px" data-seika-click-action="v1115SaveTrimming" data-seika-click-args="%5B%5D">確認して日報を登録</button></div>`);
-};
-window.v1115RenderTrimming=v1115RenderTrimming;
+});
+
 
 const v195TrimmingPageBase=trimmingPage;
 trimmingPage=async function(...args){
@@ -1859,8 +1859,8 @@ window.trimmingPage=trimmingPage;
 /* ===== v1.196 作業日の保持 / 作業日別の歩留まり原価 ===== */
 let v196TrimWorkDate=todayKey();
 let v196TrimNote='';
-const v196RenderTrimmingBase=v1115RenderTrimming;
-v1115RenderTrimming=function(...args){
+const v196RenderTrimmingBase=seikaLayerCurrent("v1115RenderTrimming");
+seikaLayer("v1115RenderTrimming","03-inventory:v196RenderTrimmingBase",function(...args){
   const r=v196RenderTrimmingBase.apply(this,args);
   const d=document.getElementById('trimWorkDate');
   if(d){
@@ -1873,8 +1873,8 @@ v1115RenderTrimming=function(...args){
     n.addEventListener('input',()=>{v196TrimNote=n.value;});
   }
   return r;
-};
-window.v1115RenderTrimming=v1115RenderTrimming;
+});
+
 
 const v196SaveTrimmingBase=v1115SaveTrimming;
 v1115SaveTrimming=async function(...args){
@@ -3259,8 +3259,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   window.v1203EditJob=v1203EditJob;
 
   /* 修正中の見た目（案内と保存ボタンの文言、修正をやめる） */
-  const v1203RenderTrimBase=v1115RenderTrimming;
-  v1115RenderTrimming=function(...args){
+  const v1203RenderTrimBase=seikaLayerCurrent("v1115RenderTrimming");
+  seikaLayer("v1115RenderTrimming","03-inventory:v1203RenderTrimBase",function(...args){
     const r=v1203RenderTrimBase.apply(this,args);
     if(!v1203EditId)return r;
     try{
@@ -3278,8 +3278,8 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
       }
     }catch(e){}
     return r;
-  };
-  window.v1115RenderTrimming=v1115RenderTrimming;
+  });
+  
 
   function v1203CancelEdit(){
     const day=(v1203Jobs.get(v1203EditId)?.job||v1203Jobs.get(v1203EditId)||{}).work_date||todayKey();
@@ -3794,15 +3794,14 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
    window.cloudPayloadBase=cloudPayloadBase;
  }
  if(typeof window.v188RolePayload==="function"){
-   const base=window.v188RolePayload;
+   const base=seikaLayerCurrent("v188RolePayload");
    const wrapped=function(payload,role=db?.role){
      const out=base(payload,role);
      if(role==="admin"||role==="worker")
        for(const k of V1218_KEYS)if(Object.prototype.hasOwnProperty.call(payload||{},k))out[k]=v188Clone(payload[k]);
      return out;
    };
-   window.v188RolePayload=wrapped;
-   try{v188RolePayload=wrapped}catch(e){}
+   seikaLayer("v188RolePayload","03-inventory:v1218KeepKeys",wrapped);
  }
  function v1218Merge(local,remote){
    const seen=new Set,out=[];
@@ -5932,8 +5931,8 @@ qrInventoryKgByItemForRoomByDay=async function(room,dayKeys){
 window.qrInventoryKgByItemForRoomByDay=qrInventoryKgByItemForRoomByDay;
 
 /* 製造日報：使用原料に規格を選ぶ */
-const v1310TrimRenderBase=v1115RenderTrimming;
-v1115RenderTrimming=function(...a){
+const v1310TrimRenderBase=seikaLayerCurrent("v1115RenderTrimming");
+seikaLayer("v1115RenderTrimming","03-inventory:v1310TrimRenderBase",function(...a){
   const r=v1310TrimRenderBase.apply(this,a);
   try{
     for(const line of v1115Trimming.lots||[]){
@@ -5944,8 +5943,8 @@ v1115RenderTrimming=function(...a){
     }
   }catch(e){console.warn("[規格別ロット]",e)}
   return r;
-};
-window.v1115RenderTrimming=v1115RenderTrimming;
+});
+
 function v1310SetTrimGrade(id){const line=(v1115Trimming.lots||[]).find(x=>x.id===id);if(line)line.grade=document.getElementById(`v1310TrimGrade_${id}`)?.value||""}
 window.v1310SetTrimGrade=v1310SetTrimGrade;
 async function v1310SaveTrimGrades(ans,args){
@@ -6433,14 +6432,14 @@ window.qrSelect=qrSelect;
    履歴の表を読めているときは、アプリのデータの保存（毎回 約1.2MB）には入れない。表を読めていないときは今までどおり入れる。 ===== */
 (function(){
  if(typeof v188RolePayload!=="function")return;
- const base=v188RolePayload;
- v188RolePayload=function(payload,role){
+ const base=seikaLayerCurrent("v188RolePayload");
+ seikaLayer("v188RolePayload","03-inventory:base",function(payload,role){
   const out=base.apply(this,arguments),r=role===undefined?db?.role:role;
   let ready=false;try{ready=historyTablesReady===true}catch(_){}
   if(ready&&(r==="admin"||r==="worker")){delete out.records;delete out.movements;delete out.wasteRecords}
   return out;
- };
- window.v188RolePayload=v188RolePayload;
+ });
+ 
 })();
 
 /* ===== c186：保存を軽くする②。前回クラウドと合わせた内容（同期基準）と同じ版のときは、変わった項目だけを送る。

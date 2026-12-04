@@ -170,13 +170,13 @@ window.c110ChangeItem=function(kind,key){
   itemsPage(`${ruleLabel(rule)}の仕入れ担当者を${target.name}に変更しました`);
 };
 
-const rolePayloadCore=v188RolePayload;
-v188RolePayload=function(payload,role=db?.role){
+const rolePayloadCore=seikaLayerCurrent("v188RolePayload");
+seikaLayer("v188RolePayload","22-c110-buyer-assign:rolePayloadCore",function(payload,role=db?.role){
   const out=rolePayloadCore(payload,role);
   if(role==='worker'&&out&&Object.prototype.hasOwnProperty.call(payload||{},'buyerAssignments'))out.buyerAssignments=v188Clone(payload.buyerAssignments);
   return out;
-};
-window.v188RolePayload=v188RolePayload;
+});
+
 
 {
   const section={title:'仕入れ担当者を変更する',where:'ホーム → 品目設定 → 一番上の「仕入れ担当者の変更」',

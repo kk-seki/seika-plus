@@ -300,6 +300,27 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?(setScreen|goBack)\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c212_role_payload_and_trimming_layers(self):
+        """c212：v188RolePayload（保存する中身の作り方）と v1115RenderTrimming（日報の画面）も1回だけ定義。
+        保存の中身は役割ごとに前と同じ決まり（事務は廃棄と操作記録だけ、本社は空、履歴の表を読めていれば記録は入れない）。"""
+        import re
+        page = self.open_app("worker")
+        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('v188RolePayload')")), 7)
+        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('v1115RenderTrimming')")), 6)
+        keys = page.evaluate("""()=>{const p=JSON.parse(JSON.stringify(cloudPayloadBase()));p.records=[{id:'r1'}];p.wasteRecords=[{id:'w1'}];p.movements=[{id:'m1'}];p.operationLogs=[{id:'o'}];
+          const k=(ro,ready)=>{historyTablesReady=ready;return Object.keys(v188RolePayload(JSON.parse(JSON.stringify(p)),ro)).sort()};
+          return {clerk:k('clerk',true),hq:k('hq_worker',true),adminReady:k('admin',true),adminNot:k('admin',false)}}""")
+        self.assertEqual(keys['clerk'], ['operationLogs', 'wasteRecords'])
+        self.assertEqual(keys['hq'], [])
+        self.assertNotIn('records', keys['adminReady'])
+        self.assertIn('records', keys['adminNot'])
+        page.evaluate("()=>trimmingPage()")
+        page.wait_for_selector('#trimWorkDate')
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?(v188RolePayload|v1115RenderTrimming)\s*=(?!=)', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
