@@ -14,10 +14,15 @@ USAGE_MOCK = """(can)=>{
    if(n==='can_view_usage_v1199c168'){__calls.push([n,a]);return can}
    if(n==='usage_by_account_v1199c168'){__calls.push([n,a]);if(!can)throw new Error('この画面は見られません');
     return {days:a.p_days,from:'2026-11-20',to:'2026-11-26',rows:[
-     {name:'フレンキ',role:'worker',last_seen:now,days:5,screens:6,top_screens:[{screen:'qrHome',days:5},{screen:'qrCreatePage',days:4},{screen:'mystery',days:1}],ops:{'入荷':12,'出庫':30,'スキャン':40},ops_total:82},
+     {id:'U1',name:'フレンキ',role:'worker',last_seen:now,days:5,screens:6,top_screens:[{screen:'qrHome',days:5},{screen:'qrCreatePage',days:4},{screen:'mystery',days:1}],ops:{'入荷':12,'出庫':30,'スキャン':40},ops_total:82},
      {name:'本社 太郎',role:'hq_worker',last_seen:y,days:2,screens:2,top_screens:[{screen:'hqHome',days:2}],ops:{'本社の操作':8},ops_total:8},
      {name:'見るだけ 花子',role:'sales',last_seen:y,days:1,screens:1,top_screens:[{screen:'home',days:1}],ops:{},ops_total:0},
      {name:'使ってない 次郎',role:'buyer',last_seen:null,days:0,screens:0,top_screens:[],ops:{},ops_total:0}]}}
+   if(n==='usage_detail_v1199c219'){__calls.push([n,a]);return {days:a.p_days,screen_log_from:now,errors_total:5,
+     errors:[{screen:'c117ReportPage',text:'作業者を1人以上追加してください',n:4,last:now},{screen:'mystery2',text:'通信できませんでした',n:1,last:y}],
+     pingpong:[{screen:'qrManualSearchPage',n:3,last:now}],
+     stay:[{screen:'qrCreatePage',me_sec:190,all_sec:60,n:8,max_sec:600,slow:true},{screen:'qrHome',me_sec:20,all_sec:25,n:30,max_sec:90,slow:false}],
+     heavy:[{screen:'hqPrepHome',long_sec:50.4,long_n:120,slow_n:12,max_sec:20}]}}
    return rpc(n,a)};
 }"""
 
@@ -88,6 +93,26 @@ class UsageTests(unittest.TestCase):
         worker.wait_for_timeout(500)
         self.assertFalse(worker.evaluate("()=>!!document.getElementById('c168MenuUsage')"))
         self.assertEqual(worker.evaluate("()=>__calls.length"), 0)
+
+
+    def test_c219_detail_page(self):
+        page = self.open_app("admin", True)
+        page.evaluate("()=>c168UsagePage(7,'all')")
+        page.get_by_text("フレンキ").wait_for()
+        page.locator("button", has_text="困っている所を見る").first.click()
+        page.get_by_text("フレンキさん 困っている所").first.wait_for()
+        text = page.inner_text("#app")
+        self.assertIn("エラー・注意の知らせ（5回）", text)
+        self.assertIn("日報で 4回", text)
+        self.assertIn("作業者を1人以上追加してください", text)
+        self.assertIn("ロットを探す 3回", text)
+        self.assertIn("3分10秒", text)
+        self.assertIn("← 長い", text)
+        self.assertIn("本社 下処理ホーム", text)
+        self.assertIn("50秒", text)
+        self.assertEqual(page.evaluate("()=>__calls.filter(c=>c[0]==='usage_detail_v1199c219').map(c=>c[1])"), [{"p_user_id": "U1", "p_days": 7}])
+        page.locator("button", has_text="利用状況に戻る").click()
+        page.get_by_text("使っていない：使ってない 次郎").wait_for()
 
 
 if __name__ == '__main__':

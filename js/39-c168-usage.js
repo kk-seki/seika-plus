@@ -17,7 +17,7 @@ const SCREEN={home:"ホーム",hqHome:"本社ホーム",hqPrepHome:"本社 下�
  meshContainerPage:"網コン",lineCopyPage:"LINE用コピー",v194DestinationsPage:"出庫先",c81AnalysisPage:"分析",c83ViaPage:"経由",c84SlipPage:"伝票",
  c113CorrectPage:"出庫の訂正",c117ReportList:"日報の一覧",c117ReportPage:"日報",c130GapPage:"GAP",c130BackfillPage:"GAPの後付け",c130MergePage:"GAPのまとめ",
  c140ShipPlanPage:"出荷予定（積み込み表）",c140AliasPage:"品目の読み替え",c142ImportPage:"産地報告書の取り込み",c142PreviewPage:"産地報告書の確認",
- c153GapPage:"出荷予定と確定のちがい",c154SalesCustomersPage:"営業担当の客先",c165AskPage:"AIに聞く",c168UsagePage:"利用状況",
+ c153GapPage:"出荷予定と確定のちがい",c154SalesCustomersPage:"営業担当の客先",c165AskPage:"AIに聞く",c168UsagePage:"利用状況",c219UsageDetailPage:"利用状況 困っている所",
  v1200ProductionHome:"生産ホーム",v1200Trimming:"下処理（トリミング）",v1200DailyReport:"下処理の日報",v1208CandidatePage:"候補",
  hqDirectPage:"本社 直送",hqHistoryPage:"本社 履歴",hqIshiokaPendingPage:"本社 石岡からの未受入",hqLotPage:"本社 ロット",hqNormalPage:"本社 通常在庫",
  hqPendingPage:"本社 未受入",hqPrepCheckPage:"本社 下処理の確認",hqPrepNew:"本社 下処理の登録",hqPricePage:"本社 価格",hqQualityPage:"本社 品質",
@@ -79,7 +79,8 @@ function cardHtml(r,days){
   <div class="c168Row"><span>最後に使った</span><b class="${none?"c168Warn":""}">${esc(ago(r.last_seen))}</b></div>
   ${none?"":`<div class="c168Row"><span>使った日数</span><b>${r.days}日 / ${days}日</b></div>
   <div class="small" style="margin-top:6px">よく開いた画面${days>30?"（30日分）":""}</div><div class="c168Wrap">${scr||'<span class="small">記録なし</span>'}</div>
-  <div class="small" style="margin-top:6px">操作の件数（合計 ${Number(r.ops_total||0).toLocaleString()}）</div><div class="c168Wrap">${ops||'<span class="small">操作なし（見るだけ）</span>'}</div>`}
+  <div class="small" style="margin-top:6px">操作の件数（合計 ${Number(r.ops_total||0).toLocaleString()}）</div><div class="c168Wrap">${ops||'<span class="small">操作なし（見るだけ）</span>'}</div>
+  <button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c219UsageDetailPage",[r.id,r.name||"",r.role||""])}>困っている所を見る</button>`}
  </div>`;
 }
 
@@ -110,6 +111,36 @@ async function c168UsagePage(days,area){
   <button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","home",[])}>ホームへ</button>`);
 }
 
+/* c219：1人分の「困っている所」（エラーが出た回数と場所・迷っている所・重い画面）。SQL 092 の usage_detail_v1199c219 */
+const secText=s=>{s=Math.round(Number(s)||0);return s<60?`${s}秒`:`${Math.floor(s/60)}分${s%60?s%60+"秒":""}`};
+const dayTime=v=>v?new Date(v).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+async function c219UsageDetailPage(id,name,role){
+ setScreen("c219UsageDetailPage",[id,name,role]);
+ const title=`${name||""}さん 困っている所`,days=Math.min(st.days||7,30);
+ const back=`<button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c168UsagePage",[st.days,st.area])}>利用状況に戻る</button>`;
+ pageShell(title,"読み込んでいます",'<div class="card"><div class="notice">読み込んでいます。</div></div>');
+ let d;
+ try{d=await callRpc("usage_detail_v1199c219",{p_user_id:id,p_days:days})}
+ catch(e){if(currentScreen!=="c219UsageDetailPage")return;const m=String(e?.message||e);
+  return pageShell(title,"",`<div class="err">${esc(/usage_detail|PGRST202/.test(m)?"この機能（SQL 092）がまだ実行されていません。":m)}</div>${back}`)}
+ if(currentScreen!=="c219UsageDetailPage")return;
+ const box=(h,body,note)=>`<div class="card"><b style="font-size:18px">${h}</b>${note?`<div class="small">${note}</div>`:""}<div style="margin-top:6px">${body}</div></div>`;
+ const none=t=>`<div class="small">${t}</div>`;
+ const line=(main,sub)=>`<div style="padding:8px 0;border-top:1px solid #e2e8f0">${main}${sub?`<div class="small">${sub}</div>`:""}</div>`;
+ const errs=(d.errors||[]).map(e=>line(`<b>${esc(screenLabel(e.screen))}</b>で <b class="c168Warn">${e.n}回</b>`,`「${esc(e.text)}」 最後：${esc(dayTime(e.last))}`)).join("");
+ const pp=(d.pingpong||[]).map(p=>line(`<b>${esc(screenLabel(p.screen))}</b> <b class="c168Warn">${p.n}回</b>`,`最後：${esc(dayTime(p.last))}`)).join("");
+ const slow=(d.stay||[]).filter(x=>x.slow),stayAll=(d.stay||[]).slice(0,8);
+ const stay=stayAll.map(x=>line(`<b>${esc(screenLabel(x.screen))}</b>：ふだん <b class="${x.slow?"c168Warn":""}">${esc(secText(x.me_sec))}</b>（みんなは ${esc(secText(x.all_sec))}）${x.slow?' <span class="c168Warn">← 長い</span>':""}`,`開いた回数 ${x.n}回・いちばん長いとき ${esc(secText(x.max_sec))}`)).join("");
+ const heavy=(d.heavy||[]).map(h=>line(`<b>${esc(screenLabel(h.screen))}</b>`,`固まった時間 合計${esc(secText(h.long_sec))}（${h.long_n}回）・3秒以上待った ${h.slow_n}回`)).join("");
+ const from=d.screen_log_from?dayTime(d.screen_log_from):"";
+ const fromNote=`エラーと画面の移り変わりは、この版（c219）から記録しています${from?`（${esc(from)}から）`:"（まだ記録がありません）"}。記録は30日で消えます。`;
+ pageShell(title,`${esc(roleLabel(role))}・この${days}日間`,`<div class="card small">${fromNote}</div>
+  ${box(`エラー・注意の知らせ（${Number(d.errors_total||0)}回）`,errs||none("出ていません。"),"出た知らせと赤い枠の文。同じ所で何回も出ていたら、そこで困っています。")}
+  ${box(`迷っている所${slow.length?`（長い画面 ${slow.length}）`:""}`,`<div class="small" style="margin-top:2px"><b>行ったり来たり</b>（10分の間に同じ画面を3回以上開いた）</div>${pp||none("ありません。")}<div class="small" style="margin-top:10px"><b>画面にいた時間</b>（みんなの1.5倍以上・1分以上は「長い」）</div>${stay||none("記録がありません。")}`)}
+  ${box("重い・固まった画面",heavy||none("ありません。"),"固まった時間：画面が反応しなかった時間の合計。3秒以上待った：通信や画面の表示に3秒以上かかった回数（60秒より長いのは電波が切れていたとみなして数えない）。")}
+  ${back}`);
+}
+
 /* メニューにボタン（見られる人だけ） */
 try{
  const menuBase=seikaLayerCurrent("accountMenu");
@@ -120,7 +151,7 @@ try{
  
 }catch(e){}
 
-Object.assign(window,{c168UsagePage,c168CanView,c168Lib:{ago,screenLabel,roleLabel,isHq,state:st}});
+Object.assign(window,{c219UsageDetailPage,c168UsagePage,c168CanView,c168Lib:{ago,screenLabel,roleLabel,isHq,state:st}});
 {const s=document.createElement("style");s.textContent=`.c168Card .c168Head{display:flex;align-items:baseline;gap:8px;font-size:17px}
 .c168Row{display:flex;justify-content:space-between;margin-top:4px}.c168Wrap{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .c168Op,.c168Scr{background:#f1f5f9;border-radius:6px;padding:2px 6px;font-size:14px}.c168None{opacity:.8;border-left:4px solid #dc2626}
