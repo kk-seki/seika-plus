@@ -187,7 +187,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 /* ===== QRロット管理（入荷ロット単位） ===== */
 /* v1.10：QR対象品目マスタ、仕入れ担当者自動入力、荷姿別ロット、パレット別貼り紙、出庫/廃棄/調整、カメラ読取入口を追加。 */const QR_CONTAINER_TYPES=["ダンボール","コンテナ","紙袋","網コンテナ","鉄コンテナ","パレテーナ","フレコン"]
 ;const QR_LARGE_CONTAINERS=["網コンテナ","鉄コンテナ","パレテーナ"];const QR_NORMAL_CONTAINERS=["ダンボール","コンテナ","紙袋","フレコン"]
-;const QR_STORAGE_LOCATIONS=["第2冷蔵庫","第3冷蔵庫","片岡冷蔵庫","その他"];const QR_ADJUST_REASONS=["実数合わせ","入力ミス","移動","廃棄","その他"]
+;const QR_STORAGE_LOCATIONS=["第2冷蔵庫","第3冷蔵庫","片岡冷蔵庫","第4冷蔵庫"];/* c203：保管場所「その他」は「第4冷蔵庫」に名前を変えた */const QR_ADJUST_REASONS=["実数合わせ","入力ミス","移動","廃棄","その他"]
 ;const QR_OUT_DESTINATIONS=["本社","埼玉","深谷","社外","荻沼","石岡冷凍","その他","廃棄","返品"];
 /* v1.199-c163 出庫先「返品」（仕入先・産地へ返す）と「廃棄」は、当日発注分／翌日発注分の区分がいらない。返品は理由（メモ）が必須 */
 function c163NoTiming(d){d=String(d||"").trim();return d==="廃棄"||d==="返品"}function c163IsReturnDest(d){return String(d||"").trim()==="返品"}const C163_RETURN_MEMO_MSG="返品は理由（メモ）を入れてください（例：品質不良で産地へ返品）";
@@ -896,7 +896,7 @@ cancelled:"破棄済み",reversed:"取消済み"}[s.status]||s.status}function c
 return countSessions().find(s=>s.room===room&&["counting","submitted","qr_confirmed_pending_normal","normal_reversed_pending_qr"].includes(s.status))}
 function countNumber(room){
 return`${todayKey().replaceAll("-","")}-${room==="room2"?"R2":"R3"}-${String(countSessions().filter(s=>s.room===room).length+1).padStart(3,"0")}`}
-const QR_COUNT_STORAGE_BY_ROOM={room2:["第2冷蔵庫","片岡冷蔵庫","その他"],room3:["第3冷蔵庫"]};function qrCountLocations(room){
+const QR_COUNT_STORAGE_BY_ROOM={room2:["第2冷蔵庫","片岡冷蔵庫","第4冷蔵庫"],room3:["第3冷蔵庫"]};function qrCountLocations(room){
 return QR_COUNT_STORAGE_BY_ROOM[room]||[]}function qrCountUnit(l){return qrLotUnit(l)}function qrCountLinesFromLots(room,lots){
 return(lots||[]).filter(l=>qrCountLocations(room).includes(l.storage_location)&&Number(l.current_qty??l.current_quantity??0)>0).map(l=>({
 lineId:newId(),type:"qr",qrKey:String(l.qr_key||"").trim(),lotId:l.id||null,lotNo:l.lot_no||"",itemName:l.item_name||"（品名未設定）",
