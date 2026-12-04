@@ -359,6 +359,30 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?(' + names + r')\s*=(?!=)', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    C215 = ['qrSaveLotEdit', 'qrSelect', 'startInventoryCount', 'v1102SaveQuality', 'v1115SaveTrimming',
+            'cloudPayloadBase', 'deleteWasteRecord', 'loadHistoryTablesToDb', 'reverseInventoryCount', 'saveHistoryTablesNow', 'v135CreateBatch']
+
+    def test_c215_data_batch_layers(self):
+        """c215：保存・読み込みまわりの11個をまとめて1回だけ定義。ロット修正の保存は自分を呼び続けない（前の版を呼ぶ）。"""
+        import re
+        page = self.open_app("worker")
+        counts = page.evaluate("names=>names.map(n=>seikaLayerIds(n).length)", self.C215)
+        self.assertTrue(all(c >= 2 for c in counts), dict(zip(self.C215, counts)))
+        self.assertIn("27-c130-party-gap:c130WrapSave", page.evaluate("()=>seikaLayerIds('qrSaveLotEdit')"))
+        self.assertIn("03-inventory:v1235SaveHistoryAfterCount", page.evaluate("()=>seikaLayerIds('reverseInventoryCount')"))
+        page.evaluate("""()=>{window.__a=[];window.alert=m=>__a.push(String(m));window.confirm=()=>true;
+          __T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:12,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:'2026-12-01'}];
+          const b=callRpc;callRpc=async(n,a)=>n==='set_qr_party_name_v1280'?{ok:true}:b(n,a)}""")
+        page.evaluate("()=>qrEditLotPage('QK1')")
+        page.wait_for_function("()=>currentScreen==='qrEditLotPage'")
+        page.evaluate("()=>qrSaveLotEdit('QK1')")
+        page.wait_for_function("()=>__a.length>0")
+        names = '|'.join(self.C215)
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?(' + names + r')\s*=(?!=)', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

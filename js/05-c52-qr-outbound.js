@@ -39,8 +39,8 @@ async function c52StartBulk(){
  await v135BatchCreatePage("out");
  try{const t=document.querySelector("#v135Destination")?.closest(".card");if(t&&!document.getElementById("c52CreateNote"))t.insertAdjacentHTML("beforebegin",`<div id="c52CreateNote" class="card notice"><b>QRロット一覧で選んだ ${c52Pending.keys.length}件をまとめて出庫します</b><div class="small">出庫先・発注分（本社なら便も）を選んで進むと、数量の確認画面になります。数量は最初「ロット全て」が入っています。</div></div>`)}catch(e){}
 }
-const c52CreateBase=v135CreateBatch;
-v135CreateBatch=async function(kind){
+const c52CreateBase=seikaLayerCurrent("v135CreateBatch");
+seikaLayer("v135CreateBatch","05-c52-qr-outbound:c52CreateBase",async function(kind){
  const pend=kind==="out"?c52Pending:null;
  if(!pend)return c52CreateBase.apply(this,arguments);
  const before=new Set(v135ReadStore().batches.map(b=>b.id));
@@ -56,8 +56,8 @@ v135CreateBatch=async function(kind){
  c52Selected.clear();
  if(errs.length)alert(`追加できなかったロットがあります。\n${errs.join("\n")}`);
  await v135BatchReviewPage(batch.id,`${n}件を追加しました。数量を確認して登録してください`);
-};
-window.v135CreateBatch=v135CreateBatch;
+});
+
 async function c52GradedFull(qrKey){
  if(typeof v1310LoadGrades!=="function")return null;
  await v1310LoadGrades(true);
