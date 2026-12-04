@@ -283,6 +283,23 @@ class C193Tests(unittest.TestCase):
             n += len(re.findall(r'(?<![\w.])(window\.)?confirmInventoryCount\s*=', p.read_text(encoding='utf-8')))
         self.assertEqual(n, 0)
 
+    def test_c211_nav_layers(self):
+        """c211：setScreen（画面の記録）と goBack（戻る）も1回だけ定義。層として登録し、戻るが1つ前の画面へ戻る。"""
+        import re
+        page = self.open_app("worker")
+        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('setScreen')")), 6)
+        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('goBack')")), 6)
+        page.evaluate("()=>{home();qrHome();qrCreatePage()}")
+        page.wait_for_function("()=>currentScreen==='qrCreatePage'")
+        page.evaluate("()=>goBack()")
+        page.wait_for_function("()=>currentScreen==='qrHome'")
+        page.evaluate("()=>goBack()")
+        page.wait_for_function("()=>currentScreen==='home'")
+        n = 0
+        for p in (ROOT / 'js').glob('*.js'):
+            n += len(re.findall(r'(?<![\w.])(window\.)?(setScreen|goBack)\s*=', p.read_text(encoding='utf-8')))
+        self.assertEqual(n, 0)
+
 
 if __name__ == '__main__':
     unittest.main()
