@@ -6460,7 +6460,7 @@ async function v171StartSession(room){
   return v171SectionPage(session.id,'normal','簡易棚卸しを開始しました。通常在庫・QR在庫・在庫数量は変更しません。');
  }catch(error){alert(`棚卸しを開始できませんでした。\n${v161ErrorText(error)}`)}finally{v161HideProcessing()}
 }
-seikaLayer("startInventoryCount","02-core:reset:v171StartSession",function(...a){return v171StartSession.apply(this,a)});
+seikaLayer("startInventoryCount","02-core:reset:v171StartSession",v171StartSession);
 window.APP_VERSION='v1.179';
 document.title='SEIKA＋ v1.193 週次廃棄レポート版';
 
