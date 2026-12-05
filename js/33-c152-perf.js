@@ -52,6 +52,16 @@ function wrapPage(fn){
 function wrapAll(){for(const fn of PAGES)wrapPage(fn)}
 /* 固まった時間（対応している端末だけ） */
 try{new PerformanceObserver(list=>{for(const e of list.getEntries())if(e.duration>=200)add("long","固まった時間",e.duration,null,{})}).observe({type:"longtask",buffered:true})}catch(_){}
+/* c219：利用状況の「困っている所」用
+   ・画面：画面が変わったら、その画面の名前と時刻（1秒ごとに確かめる）。どの順に開いたか・どれだけいたかが分かる。
+   ・エラー：出た知らせ（alert）と、画面の赤い枠（.err・日報の「直すところ」）の文の先頭120文字と、そのときの画面。
+   入力した数量などは送らない（知らせの文に品目名が入ることはある）。 */
+let lastScr="";
+setInterval(()=>{const s=scr();if(s&&s!==lastScr){lastScr=s;add("screen",s,null,null,{})}},1000);
+let lastErr="",lastErrAt=0;
+function errText(t){t=String(t||"").replace(/\s+/g," ").trim().slice(0,120);if(!t)return;const now=Date.now();if(t===lastErr&&now-lastErrAt<5000)return;lastErr=t;lastErrAt=now;add("error",t,null,null,{})}
+if(typeof window.alert==="function"&&!window.alert.__c219){const base=window.alert;const w=function(m){try{errText(m)}catch(_){}return base.apply(this,arguments)};w.__c219=true;window.alert=w}
+try{new MutationObserver(list=>{for(const r of list)for(const n of r.addedNodes){if(n.nodeType!==1)continue;const box=n.matches?.(".err,#c117Error")?n:n.closest?.(".err,#c117Error")||n.querySelector?.(".err");if(box&&box.textContent.trim())errText(box.textContent)}}).observe(document.body,{childList:true,subtree:true})}catch(_){}
 /* まとめて送る */
 async function flush(){
  if(sending||disabled||!q.length||!navigator.onLine||typeof callRpc!=="function")return;
@@ -67,5 +77,5 @@ setInterval(flush,EVERY);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
 /* 他のファイルが画面の関数を置き換えたあとに包む（最後に読み込まれるファイル） */
 wrapAll();setTimeout(wrapAll,0);setTimeout(wrapAll,3000);
-window.c152Perf={add,flush,queue:()=>q.slice(),label,wrapAll,PAGES,startMs:()=>performance.now(),origin:t0};
+window.c152Perf={add,errText,flush,queue:()=>q.slice(),label,wrapAll,PAGES,startMs:()=>performance.now(),origin:t0};
 })();
