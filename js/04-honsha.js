@@ -1475,10 +1475,10 @@ async function h2C197SummaryHtml(w,mem,mats){
   let st=null;try{st=(await sel2("hq_yield_item_standards_v1199c196",`select=*&item_name=eq.${encodeURIComponent(w.raw_item_name||"")}`))[0]||null}catch(e){}
   const lowR=st?.standard_rate!=null&&rate!=null?rate*100<Number(st.standard_rate)-1e-9:null,lowK=st?.standard_kg_per_hour!=null&&kgph!=null?kgph<Number(st.standard_kg_per_hour)-1e-9:null;
   const n1=v=>v==null||!Number.isFinite(v)?"—":(Math.round(v*10)/10).toFixed(1);
-  const box=(label,val,unit,std,low)=>`<div style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;line-height:1.2;color:${low===true?"#b91c1c":low===false?"#15803d":"#334155"}">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`;
+  const box=(label,val,unit,std,low,goal)=>goal?window.y220GoalCell(label,val,unit,std,low,130):`<div style="flex:1;min-width:130px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;line-height:1.2;color:${low===true?"#b91c1c":low===false?"#15803d":"#334155"}">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`;
   const parts=X.h2OutputParts(w);
   return `<div class="card" id="c197Summary"><b style="font-size:19px">結果（日報の数字）</b>${w.yield_kg==null?'<div class="notice" style="margin-top:6px">まだ出来高が入っていません。</div>':""}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${box("歩留まり",rate==null?"—":n1(rate*100),"%",st?.standard_rate??null,lowR)}${box("1人1時間で作った量",n1(kgph),"kg",st?.standard_kg_per_hour??null,lowK)}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${box("歩留まり",rate==null?"—":n1(rate*100),"%",st?.standard_rate??null,lowR)}${box("1人1時間で作った量",n1(kgph),"kg",st?.standard_kg_per_hour??null,lowK,true)}</div>
   <div class="hqLotMeta"><div><span>出来高</span><b>${kg2(w.yield_kg)}kg</b></div><div><span>使用原料</span><b>${raw==null?"—":kg2(raw)+"kg"}${u.est&&!(Number(w.report_raw_kg)>0)?"（推定）":""}</b></div><div><span>廃棄</span><b>${kg2(w.waste_kg)}kg</b></div><div><span>作業</span><b>${people}人・${n1(min/60)}人時</b></div></div>
   ${parts.length>1?`<div class="small" style="margin-top:6px">${parts.map(p=>`${esc(p.name)} ${kg2(p.yield_kg)}kg`).join("　")}</div>`:""}
   ${mats.length?`<div class="small" style="margin-top:6px">${mats.map(m=>`原料 ${esc(m.lot_no||"")}：${m.qty==null?"—":hqQty(m.qty)}${m.unit==="kg"?"kg":"ケース"}　${esc(window.hqLotPartyText?window.hqLotPartyText(m):"")}`).join("<br>")}</div>`:""}</div>`;
@@ -2400,9 +2400,9 @@ async function yieldData(from,to){
   })});
 }
 function yieldAvg(list){const by={};list.forEach(r=>{const k=r.item+"|"+r.product;const o=by[k]=by[k]||{item:r.item,product:r.product,n:0,est:0,y:0,ws:0,used:0,costW:0,costY:0};o.n++;if(r.usedEst||r.wasteEst)o.est++;o.y+=r.yield;o.ws+=r.waste;o.used+=r.used||0;if(r.cost!=null){o.costW+=r.cost*r.yield;o.costY+=r.yield}});return Object.values(by).map(o=>({...o,rate:o.used>0?o.y/o.used:(o.y+o.ws>0?o.y/(o.y+o.ws):null),cost:o.costY>0?o.costW/o.costY:null})).sort((a,b)=>a.item.localeCompare(b.item,"ja")||a.product.localeCompare(b.product,"ja"))}
-/* c196：歩留まり管理を見やすく。原料の品目ごとに「歩留まり」と「人時生産性（1人1時間あたりの出来高kg）」を、標準と並べて出す。
+/* c196：歩留まり管理を見やすく。原料の品目ごとに「歩留まり」と「人時生産性（1人1時間あたりの出来高kg）」を出す。歩留まりは標準と、人時生産性は目標と比べる（c220）。
    人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数（100kg作るのにかかる人時）はその逆数。 */
-const Y196_TABS=[["まとめ","まとめ"],["日報","日ごと"],["平均","仕掛品別"],["推移","推移"],["標準","標準の設定"]];
+const Y196_TABS=[["まとめ","まとめ"],["日報","日ごと"],["平均","仕掛品別"],["推移","推移"],["標準","標準・目標の設定"]];
 async function y196Standards(){try{return await sel2("hq_yield_item_standards_v1199c196","select=*&order=item_name.asc")}catch(e){return[]}}
 function y196StdMap(list){return new Map((list||[]).map(s=>[String(s.item_name),s]))}
 async function y196Works(from,to){
@@ -2413,6 +2413,11 @@ async function y196Works(from,to){
   return{w,id:w.id,date:w.work_date,item:w.raw_item_name||"",products:X.h2OutputParts(w).map(p=>p.name).filter(Boolean).join("・")||w.product_name||"",yield:y,raw:rawKg,rate:h2Yield(w,ms),usedEst:!!u.est,
    people:new Set(mm.map(m=>m.staff_id)).size,min,kgph:min>0&&y>0?y/(min/60):null,waste:Number(w.waste_kg)}});
 }
+/* c220：人時生産性は「目標」（超えるように動く数字）。届かないときは赤ではなくオレンジで「目標まであと ○kg」、超えたら緑で「目標達成」 */
+function y220GoalCell(label,val,unit,goal,low,minW=140){const v=Number(val),g=Number(goal),gap=goal!=null&&Number.isFinite(v)&&Number.isFinite(g)?Math.max(0,g-v):null;
+ const c=low===true?"#c2410c":low===false?"#15803d":"#334155";
+ return `<div style="flex:1;min-width:${minW}px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fed7aa":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fff7ed":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;color:${c};line-height:1.2">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${goal==null?"目標 未設定":`目標 ${goal}${unit}${low===true?` ／ <b style="color:#c2410c">目標まであと ${gap==null?"—":(Math.round(gap*10)/10).toFixed(1)}${unit}</b>`:low===false?" ／ <b style=\"color:#15803d\">目標達成</b>":""}`}</div></div>`}
+window.y220GoalCell=y220GoalCell;
 /* 標準と比べる。下回ったら true（標準が未設定・数字がないときは null） */
 function y196Judge(r,s){const lowRate=s&&s.standard_rate!=null&&r.rate!=null?r.rate*100<Number(s.standard_rate)-1e-9:null,lowKgph=s&&s.standard_kg_per_hour!=null&&r.kgph!=null?r.kgph<Number(s.standard_kg_per_hour)-1e-9:null;return{lowRate,lowKgph,low:lowRate===true||lowKgph===true}}
 function y196Sum(rows){const o={n:rows.length,yield:0,raw:0,min:0,people:0};for(const r of rows){o.yield+=r.yield;if(r.raw)o.raw+=r.raw;o.min+=r.min}
@@ -2422,17 +2427,17 @@ function y196Cell(label,val,std,low,unit=""){const c=low===true?"#b91c1c":low===
  return `<div style="flex:1;min-width:140px;padding:10px;border-radius:10px;border:2px solid ${low===true?"#fecaca":low===false?"#bbf7d0":"#e2e8f0"};background:${low===true?"#fef2f2":low===false?"#f0fdf4":"#fff"}"><div class="small">${label}</div><div style="font-size:26px;font-weight:800;color:${c};line-height:1.2">${val}<span style="font-size:15px">${unit}</span></div><div class="small">${std==null?"標準 未設定":`標準 ${std}${unit}${low===true?" ／ <b style=\"color:#b91c1c\">下回り</b>":low===false?" ／ 達成":""}`}</div></div>`}
 function y196ItemCard(item,rows,s,opts={}){
  const t=y196Sum(rows),lowRate=s?.standard_rate!=null&&t.rate!=null?t.rate*100<Number(s.standard_rate)-1e-9:null,lowK=s?.standard_kg_per_hour!=null&&t.kgph!=null?t.kgph<Number(s.standard_kg_per_hour)-1e-9:null;
- const lows=rows.filter(r=>y196Judge(r,s).low).length;
- const list=opts.detail?rows.slice().reverse().map(r=>{const j=y196Judge(r,s);return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #e2e8f0;cursor:pointer" ${btnAttr("hqWorkPage",[r.id])}><span>${esc(hqDateLabel(r.date))} ${esc(r.products)}</span><span><b style="color:${j.lowRate?"#b91c1c":"inherit"}">${r.rate==null?"—":pct2(r.rate)}</b>　<b style="color:${j.lowKgph?"#b91c1c":"inherit"}">${y196Num(r.kgph)}kg/人時</b></span></div>`}).join(""):"";
- return `<div class="card" style="${s?.focus?"border:3px solid #0f766e":""}"><div class="itemHead" style="align-items:center"><b style="font-size:22px">${esc(item)}</b><span>${s?.focus?'<span class="badge normal">重点品目</span> ':""}${lows?`<span class="badge warn">標準を下回った ${lows}回</span>`:""}</span></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${y196Cell("歩留まり（月の合計）",t.rate==null?"—":y196Num(t.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),lowRate,"%")}${y196Cell("人時生産性（1人1時間）",y196Num(t.kgph),s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),lowK,"kg")}</div>
+ const lowsR=rows.filter(r=>y196Judge(r,s).lowRate===true).length,lowsK=rows.filter(r=>y196Judge(r,s).lowKgph===true).length;
+ const list=opts.detail?rows.slice().reverse().map(r=>{const j=y196Judge(r,s);return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #e2e8f0;cursor:pointer" ${btnAttr("hqWorkPage",[r.id])}><span>${esc(hqDateLabel(r.date))} ${esc(r.products)}</span><span><b style="color:${j.lowRate?"#b91c1c":"inherit"}">${r.rate==null?"—":pct2(r.rate)}</b>　<b style="color:${j.lowKgph?"#c2410c":"inherit"}">${y196Num(r.kgph)}kg/人時</b></span></div>`}).join(""):"";
+ return `<div class="card" style="${s?.focus?"border:3px solid #0f766e":""}"><div class="itemHead" style="align-items:center"><b style="font-size:22px">${esc(item)}</b><span>${s?.focus?'<span class="badge normal">重点品目</span> ':""}${lowsR?`<span class="badge warn">歩留まりが標準を下回った ${lowsR}回</span> `:""}${lowsK?`<span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa">人時生産性が目標に届かなかった ${lowsK}回</span>`:""}</span></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${y196Cell("歩留まり（月の合計）",t.rate==null?"—":y196Num(t.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),lowRate,"%")}${y220GoalCell("人時生産性（1人1時間）",y196Num(t.kgph),"kg",s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),lowK)}</div>
  <div class="small" style="margin-top:6px">${t.n}回 ／ 出来高 ${kg2(t.yield)}kg ／ 人時 ${y196Num(t.min/60)}人時${t.mh100!=null?` ／ 出来高工数 100kgあたり ${y196Num(t.mh100)}人時`:""}</div>${list?`<div style="margin-top:6px">${list}</div>`:""}</div>`}
 async function hqYieldPage(month="",tab="まとめ"){
  if(!h2CanReport())return hqHome();month=h2Month(month);tab=Y196_TABS.some(t=>t[0]===tab)?tab:"まとめ";setScreen("hqYieldPage",[month,tab]);
  const money=h2CanMoney();
- pageShell("歩留まり管理","歩留まりと人時生産性を標準と比べる（確定した下処理）",`<div class="card"><label class="label">月</label><input type="month" class="input" value="${esc(month)}" ${seikaEventAttrs("change","hqYieldPage",[{__seikaValue:true},tab])}>
+ pageShell("歩留まり管理","歩留まりは標準と、人時生産性は目標と比べる（確定した下処理）",`<div class="card"><label class="label">月</label><input type="month" class="input" value="${esc(month)}" ${seikaEventAttrs("change","hqYieldPage",[{__seikaValue:true},tab])}>
  <div class="h2Tabs" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${Y196_TABS.map(([k,l])=>`<button class="btn ${tab===k?"hqBtnYield":"btn2"}" ${btnAttr("hqYieldPage",[month,k])}>${l}</button>`).join("")}</div>
- <details style="margin-top:8px"><summary class="small"><b>数字の意味</b></summary><div class="small" style="margin-top:4px">歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時（人時生産性の逆）。緑は標準どおり、赤は標準を下回った数字です。${money?"歩留まり原価は「仕掛品別」とExcelに出ます。":""}</div></details>
+ <details style="margin-top:8px"><summary class="small"><b>数字の意味</b></summary><div class="small" style="margin-top:4px">歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時（人時生産性の逆）。歩留まり：緑は標準どおり、赤は標準を下回った数字です。人時生産性：目標は超えるようにめざす数字です。超えたら緑で「目標達成」、届かないときはオレンジで「目標まであと ○kg」と出ます。${money?"歩留まり原価は「仕掛品別」とExcelに出ます。":""}</div></details>
  <button class="btn hqBtnExcelOut" style="width:100%;margin-top:8px" ${btnAttr("h2ExcelYield",[month])}>この月の歩留まりをExcelにする</button></div><div id="h2YdBody">${h2Loading()}</div>`);
  try{
   if(tab==="標準")return y196StdTab(month);
@@ -2440,8 +2445,8 @@ async function hqYieldPage(month="",tab="まとめ"){
    const fy=h2FiscalStart(month);const from=`${fy}-09-01`,to0=`${fy+1}-08-31`;const[rows,std]=await Promise.all([y196Works(from,to0>hqToday()?hqToday():to0),y196Standards()]);const sm=y196StdMap(std);
    const months=[];for(let i=0;i<12;i++){const d=new Date(fy,8+i,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`)}
    const items=[...new Set(rows.map(r=>r.item))].sort((a,b)=>(sm.get(b)?.focus?1:0)-(sm.get(a)?.focus?1:0)||a.localeCompare(b,"ja"));
-   const cell=(item,m,k)=>{const l=rows.filter(r=>r.item===item&&r.date.startsWith(m));if(!l.length)return"<td>—</td>";const t=y196Sum(l),s=sm.get(item);const v=k==="rate"?(t.rate==null?null:t.rate*100):t.kgph;const st=k==="rate"?s?.standard_rate:s?.standard_kg_per_hour;const low=v!=null&&st!=null&&v<Number(st)-1e-9;return `<td style="${low?"color:#b91c1c;font-weight:800":""}">${y196Num(v)}</td>`};
-   h2Set("h2YdBody",`<div class="card" style="overflow-x:auto"><b>${fy}年度（${fy}年9月〜${fy+1}年8月）</b><div class="small">上の段：歩留まり（%）、下の段：人時生産性（kg/人時）。赤は標準を下回った月です。</div><table class="h2Tbl"><tr><th>原料</th><th></th>${months.map(m=>`<th>${Number(m.slice(5))}月</th>`).join("")}</tr>${items.map(it=>{const s=sm.get(it);return `<tr><td rowspan="2"><b>${esc(it)}</b>${s?.focus?"<div class=\"small\">重点</div>":""}</td><td class="small">歩留まり${s?.standard_rate!=null?`<br>標準${s.standard_rate}%`:""}</td>${months.map(m=>cell(it,m,"rate")).join("")}</tr><tr><td class="small">kg/人時${s?.standard_kg_per_hour!=null?`<br>標準${s.standard_kg_per_hour}`:""}</td>${months.map(m=>cell(it,m,"kgph")).join("")}</tr>`}).join("")||'<tr><td>確定した下処理がありません</td></tr>'}</table></div>`);
+   const cell=(item,m,k)=>{const l=rows.filter(r=>r.item===item&&r.date.startsWith(m));if(!l.length)return"<td>—</td>";const t=y196Sum(l),s=sm.get(item);const v=k==="rate"?(t.rate==null?null:t.rate*100):t.kgph;const st=k==="rate"?s?.standard_rate:s?.standard_kg_per_hour;const low=v!=null&&st!=null&&v<Number(st)-1e-9;return `<td style="${low?(k==="rate"?"color:#b91c1c;font-weight:800":"color:#c2410c;font-weight:800"):""}">${y196Num(v)}</td>`};
+   h2Set("h2YdBody",`<div class="card" style="overflow-x:auto"><b>${fy}年度（${fy}年9月〜${fy+1}年8月）</b><div class="small">上の段：歩留まり（%）、下の段：人時生産性（kg/人時）。歩留まりの赤は標準を下回った月、人時生産性のオレンジは目標に届かなかった月です。</div><table class="h2Tbl"><tr><th>原料</th><th></th>${months.map(m=>`<th>${Number(m.slice(5))}月</th>`).join("")}</tr>${items.map(it=>{const s=sm.get(it);return `<tr><td rowspan="2"><b>${esc(it)}</b>${s?.focus?"<div class=\"small\">重点</div>":""}</td><td class="small">歩留まり${s?.standard_rate!=null?`<br>標準${s.standard_rate}%`:""}</td>${months.map(m=>cell(it,m,"rate")).join("")}</tr><tr><td class="small">kg/人時${s?.standard_kg_per_hour!=null?`<br>目標${s.standard_kg_per_hour}`:""}</td>${months.map(m=>cell(it,m,"kgph")).join("")}</tr>`}).join("")||'<tr><td>確定した下処理がありません</td></tr>'}</table></div>`);
    return;
   }
   const{from,to}=h2MonthRange(month);
@@ -2455,8 +2460,8 @@ async function hqYieldPage(month="",tab="まとめ"){
   if(tab==="日報"){
    const days=[...new Set(rows.map(r=>r.date))].reverse();
    h2Set("h2YdBody",days.map(d=>`<h2 style="margin:14px 0 6px">${esc(hqDateLabel(d))}</h2>`+rows.filter(r=>r.date===d).map(r=>{const s=sm.get(r.item),j=y196Judge(r,s);
-    return `<div class="card" style="padding:10px 14px;${j.low?"border:2px solid #dc2626":""}"><div class="itemHead"><b style="font-size:18px">${esc(r.item)} → ${esc(r.products)}</b>${j.low?'<span class="badge warn">標準を下回り</span>':""}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${y196Cell("歩留まり",r.rate==null?"—":y196Num(r.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),j.lowRate,"%")}${y196Cell("人時生産性",y196Num(r.kgph),s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),j.lowKgph,"kg")}</div>
+    return `<div class="card" style="padding:10px 14px;${j.lowRate?"border:2px solid #dc2626":j.lowKgph?"border:2px solid #fb923c":""}"><div class="itemHead"><b style="font-size:18px">${esc(r.item)} → ${esc(r.products)}</b><span>${j.lowRate?'<span class="badge warn">歩留まりが標準を下回り</span> ':""}${j.lowKgph?'<span class="badge" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa">目標に届かず</span>':""}</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${y196Cell("歩留まり",r.rate==null?"—":y196Num(r.rate*100),s?.standard_rate==null?null:Number(s.standard_rate),j.lowRate,"%")}${y220GoalCell("人時生産性",y196Num(r.kgph),"kg",s?.standard_kg_per_hour==null?null:Number(s.standard_kg_per_hour),j.lowKgph)}</div>
     <div class="small" style="margin-top:6px">出来高 ${kg2(r.yield)}kg ／ 使用原料 ${r.raw==null?"—":kg2(r.raw)+"kg"}${r.usedEst?"（推定）":""} ／ 廃棄 ${kg2(r.waste)}kg ／ ${r.people}人・${y196Num(r.min/60)}人時</div>
     <button class="btn btn2" style="width:100%;margin-top:6px" ${btnAttr("hqWorkPage",[r.id])}>作業の記録を見る</button></div>`}).join("")).join(""));
    return;
@@ -2467,32 +2472,32 @@ async function hqYieldPage(month="",tab="まとめ"){
   h2Set("h2YdBody",(focus.length?`<h2 style="margin:12px 0 6px">重点品目</h2>`+focus.map(i=>y196ItemCard(i,rows.filter(r=>r.item===i),sm.get(i),{detail:true})).join(""):"")+(rest.length?`<h2 style="margin:16px 0 6px">そのほかの品目</h2>`+rest.map(i=>y196ItemCard(i,rows.filter(r=>r.item===i),sm.get(i))).join(""):""));
  }catch(e){h2Set("h2YdBody",`<div class="err">${esc(h2Err(e))}</div>`)}
 }
-/* 標準の設定（本社社員・管理者は変更できる。ほかは見るだけ） */
+/* 標準・目標の設定（本社社員・管理者は変更できる。ほかは見るだけ）。人時生産性は目標（c220） */
 async function y196StdTab(month){
  const[std,masters]=await Promise.all([y196Standards(),(window.__h2?.h2Masters?.(true)||Promise.resolve([])).catch(()=>[])]);const edit=h2CanBoss();
  const names=[...new Set([...std.map(s=>s.item_name),...masters.filter(m=>m.active).map(m=>m.item_name)].filter(Boolean))].sort((a,b)=>{const fa=std.find(s=>s.item_name===a)?.focus?1:0,fb=std.find(s=>s.item_name===b)?.focus?1:0;return fb-fa||a.localeCompare(b,"ja")});
  const row=n=>{const s=std.find(x=>x.item_name===n);return `<div class="card y196Std" data-item="${esc(n)}" style="padding:10px 14px;${s?.focus?"border:3px solid #0f766e":""}"><div class="itemHead"><b style="font-size:19px">${esc(n)}</b>${s?.updated_by_name?`<span class="small">${esc(s.updated_by_name)}</span>`:""}</div>
-  <div class="row" style="margin-top:6px"><div><label class="label">標準歩留まり（%）</label><input class="input y196Rate" inputmode="decimal" placeholder="未設定" value="${s?.standard_rate==null?"":esc(String(s.standard_rate))}" ${edit?"":"disabled"}></div><div><label class="label">標準の人時生産性（kg/人時）</label><input class="input y196Kgph" inputmode="decimal" placeholder="未設定" value="${s?.standard_kg_per_hour==null?"":esc(String(s.standard_kg_per_hour))}" ${edit?"":"disabled"}></div></div>
+  <div class="row" style="margin-top:6px"><div><label class="label">標準歩留まり（%）</label><input class="input y196Rate" inputmode="decimal" placeholder="未設定" value="${s?.standard_rate==null?"":esc(String(s.standard_rate))}" ${edit?"":"disabled"}></div><div><label class="label">目標の人時生産性（kg/人時）</label><input class="input y196Kgph" inputmode="decimal" placeholder="未設定" value="${s?.standard_kg_per_hour==null?"":esc(String(s.standard_kg_per_hour))}" ${edit?"":"disabled"}></div></div>
   <label style="display:block;margin-top:6px"><input type="checkbox" class="y196Focus" ${s?.focus?"checked":""} ${edit?"":"disabled"}> 重点品目（まとめの上に大きく出す）</label>
   ${edit?`<button class="btn hqBtnYield" style="width:100%;margin-top:8px" ${btnAttr("y196StdSave",[n,month])}>保存</button>`:""}</div>`};
- h2Set("h2YdBody",`<div class="card"><b>品目ごとの標準</b><div class="small" style="margin-top:4px">原料の品目ごとに設定します（仕掛品が違っても同じ品目なら同じ標準）。人時生産性は「1人が1時間で作る出来高kg」です（例：60なら、2人で3時間＝6人時で360kg）。確定した下処理が標準を下回ると、本社社員・管理者のホームに知らせが出ます（直近7日分。「確認しました」で消えます）。空欄は未設定で、比べません。${edit?"":"変更は本社社員・管理者ができます。"}</div></div>${names.map(row).join("")||'<div class="notice">品目がありません。</div>'}`);
+ h2Set("h2YdBody",`<div class="card"><b>品目ごとの標準・目標</b><div class="small" style="margin-top:4px">原料の品目ごとに設定します（仕掛品が違っても同じ品目なら同じ標準・目標）。人時生産性の目標は「1人が1時間で作る出来高kg」で、超えるようにめざす数字です（例：60なら、2人で3時間＝6人時で360kg）。確定した下処理の歩留まりが標準を下回ったときと、人時生産性が目標に届かなかったときは、本社社員・管理者のホームに知らせが出ます（直近7日分。「確認しました」で消えます）。空欄は未設定で、比べません。${edit?"":"変更は本社社員・管理者ができます。"}</div></div>${names.map(row).join("")||'<div class="notice">品目がありません。</div>'}`);
 }
 async function y196StdSave(item,month){
  if(!h2CanBoss())return;const box=[...document.querySelectorAll(".y196Std")].find(el=>el.dataset.item===item);if(!box)return;
  const val=sel=>{const t=String(box.querySelector(sel)?.value||"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));return t?Number(t):null};
  const rate=val(".y196Rate"),kgph=val(".y196Kgph"),focus=!!box.querySelector(".y196Focus")?.checked;
  if(rate!=null&&(!Number.isFinite(rate)||rate<=0||rate>100))return alert("標準歩留まりは0より大きく100以下で入れてください");
- if(kgph!=null&&(!Number.isFinite(kgph)||kgph<=0))return alert("標準の人時生産性は0より大きい数で入れてください");
+ if(kgph!=null&&(!Number.isFinite(kgph)||kgph<=0))return alert("目標の人時生産性は0より大きい数で入れてください");
  try{await r2("hq_yield_item_standard_save_v1199c196",{p_item_name:item,p_standard_rate:rate,p_kg_per_hour:kgph,p_focus:focus});return hqYieldPage(month,"標準")}catch(e){alert(h2Err(e))}
 }
-/* ホームの知らせ：直近7日の確定した下処理で、標準を下回ったもの（本社社員・管理者） */
+/* ホームの知らせ：直近7日の確定した下処理で、歩留まりが標準を下回った・人時生産性が目標に届かなかったもの（本社社員・管理者） */
 async function y196HomeAlert(){
  if(!h2CanBoss()||!authProfile?.id)return"";
  const to=hqToday(),from=hqAddDays(to,-7);const[std,rows,dis]=await Promise.all([y196Standards(),y196Works(from,to),sel2("hq_yield_alert_dismiss_v1199c196",`select=work_id&user_id=eq.${authProfile.id}&limit=5000`).catch(()=>[])]);
  const sm=y196StdMap(std),gone=new Set(dis.map(d=>String(d.work_id)));
  const low=rows.filter(r=>!gone.has(String(r.id))&&y196Judge(r,sm.get(r.item)).low).reverse();if(!low.length)return"";
- const line=r=>{const s=sm.get(r.item),j=y196Judge(r,s);return `<div style="padding:4px 0;border-top:1px solid #fecaca">${esc(hqDateLabel(r.date))} <b>${esc(r.item)}</b>（${esc(r.products)}）${j.lowRate?` 歩留まり <b>${y196Num(r.rate*100)}%</b>（標準${s.standard_rate}%）`:""}${j.lowKgph?` 人時生産性 <b>${y196Num(r.kgph)}kg</b>（標準${s.standard_kg_per_hour}kg）`:""}</div>`};
- return `<div class="card err" id="y196Alert"><b>標準を下回った下処理が ${low.length}件あります（直近7日）。</b><div class="small" style="margin-top:4px">${low.slice(0,6).map(line).join("")}${low.length>6?`<div>ほか ${low.length-6}件</div>`:""}</div><div class="row" style="margin-top:8px"><button class="btn hqBtnYield" ${btnAttr("hqYieldPage",["","日報"])}>歩留まり管理で見る</button><button class="btn btn2" ${btnAttr("y196Dismiss",[low.map(r=>r.id)])}>確認しました</button></div></div>`;
+ const line=r=>{const s=sm.get(r.item),j=y196Judge(r,s);return `<div style="padding:4px 0;border-top:1px solid #fecaca">${esc(hqDateLabel(r.date))} <b>${esc(r.item)}</b>（${esc(r.products)}）${j.lowRate?` 歩留まり <b>${y196Num(r.rate*100)}%</b>（標準${s.standard_rate}%）`:""}${j.lowKgph?` 人時生産性 <b>${y196Num(r.kgph)}kg</b>（目標${s.standard_kg_per_hour}kg・あと${y196Num(Number(s.standard_kg_per_hour)-r.kgph)}kg）`:""}</div>`};
+ return `<div class="card err" id="y196Alert"><b>歩留まりが標準を下回った・人時生産性が目標に届かなかった下処理が ${low.length}件あります（直近7日）。</b><div class="small" style="margin-top:4px">${low.slice(0,6).map(line).join("")}${low.length>6?`<div>ほか ${low.length-6}件</div>`:""}</div><div class="row" style="margin-top:8px"><button class="btn hqBtnYield" ${btnAttr("hqYieldPage",["","日報"])}>歩留まり管理で見る</button><button class="btn btn2" ${btnAttr("y196Dismiss",[low.map(r=>r.id)])}>確認しました</button></div></div>`;
 }
 async function y196Dismiss(ids){try{await r2("hq_yield_alert_dismiss_v1199c196",{p_work_ids:ids});document.getElementById("y196Alert")?.remove()}catch(e){alert(h2Err(e))}}
 
@@ -2745,7 +2750,7 @@ try{
   rawout:{title:"原料出し（原料のまま出荷）",where:"QR読み取り → ロットの画面",steps:["原料のQRを読みます。","「原料出し（原料のまま出荷）」に数量（ケース・大きい容器はkg）を入れて「出庫する」を押します。"],check:"このロットの履歴に「出庫 → 原料出し」が残ります。",caution:"在庫反映がオンになると、下処理への使用出庫はなくなり、出庫は原料出しだけになります。"},
   price:{title:"仕入れ価格表（本社）を見る",where:"本社ホーム →「仕入れ価格表」",steps:["品目ごとの週の市場価格（平均）が8週分並びます。この8週に市場価格が登録されている品目は、すべて出ます（契約産地の価格は入りません）。","価格がない週は、前の週の価格を使います（黄色の字で何週の価格か出ます）。"],check:"",caution:"価格の入力は石岡の「仕入れ価格表」の画面です。"},
   workDelete:{title:"試しに入力した作業を完全に削除する（本社社員・管理者）",where:"作業の画面 または 下処理の確認・確定の画面 →「この記録を完全に削除する」",steps:["「この記録を完全に削除する」を開き、「完全に削除する」を押します。","作業日・種類・原料が出るので、2回確認して削除します。"],check:"一覧と作業時間の集計から消えます。",caution:"元に戻せません。作業時間の記録も一緒に消えます。確定して在庫を減らしていた場合は、在庫と下処理ロスを元に戻してから消します。印刷した仕掛品ラベルは捨ててください。"},
-  yield:{title:"歩留まり管理（歩留まり・人時生産性・標準）",where:"本社ホーム →「歩留まり管理」",steps:["月を選びます。","「まとめ」で原料の品目ごとに、月の歩留まりと人時生産性（1人1時間あたりの出来高kg）を標準と並べて見ます。重点品目は上に大きく出て、1回ごとの数字も出ます。","「日ごと」で1回ずつの下処理、「仕掛品別」で仕掛品ごとの平均、「推移」で9月〜8月の月ごとの歩留まりと人時生産性を見ます。","「標準の設定」で品目ごとに標準歩留まり（%）・標準の人時生産性（kg/人時）・重点品目を設定します（本社社員・管理者）。"],check:"確定した下処理だけが入ります。緑は標準どおり、赤は標準を下回った数字です。標準を下回った下処理は、本社社員・管理者のホームに直近7日分が知らせとして出ます（「確認しました」で消えます）。",caution:"歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時。使用原料kgが量目で計算した記録は「推定」です。"},
+  yield:{title:"歩留まり管理（歩留まり・人時生産性・標準・目標）",where:"本社ホーム →「歩留まり管理」",steps:["月を選びます。","「まとめ」で原料の品目ごとに、月の歩留まりと人時生産性（1人1時間あたりの出来高kg）を見ます。歩留まりは標準と、人時生産性は目標と並べて出ます。重点品目は上に大きく出て、1回ごとの数字も出ます。","「日ごと」で1回ずつの下処理、「仕掛品別」で仕掛品ごとの平均、「推移」で9月〜8月の月ごとの歩留まりと人時生産性を見ます。","「標準・目標の設定」で品目ごとに標準歩留まり（%）・目標の人時生産性（kg/人時）・重点品目を設定します（本社社員・管理者）。"],check:"確定した下処理だけが入ります。歩留まりは緑が標準どおり、赤が標準を下回った数字です。人時生産性の目標は超えるようにめざす数字で、超えたら緑で「目標達成」、届かないときはオレンジで「目標まであと ○kg」と出ます。歩留まりが標準を下回った・人時生産性が目標に届かなかった下処理は、本社社員・管理者のホームに直近7日分が知らせとして出ます（「確認しました」で消えます）。",caution:"歩留まり＝出来高÷使用原料kg。人時生産性＝出来高kg÷人時（作業した人の時間の合計。2人で3時間なら6人時）。出来高工数＝100kg作るのにかかった人時。使用原料kgが量目で計算した記録は「推定」です。"},
   usage:{title:"品目別使用数量を見る",where:"在庫管理 →「品目別使用数量」",steps:["月を選びます。","品目を押すと、日ごとの使用数量（前日の在庫＋入荷−その日の在庫）と、廃棄・原料のまま出荷の内訳が出ます。"],check:"",caution:"平均は在庫を入力した日（稼働日）で割っています。仕掛品は対象外です。"},
   take:{title:"棚卸しをする",where:"在庫管理 →「棚卸し」",steps:["棚卸しの日を選び「確認表を作る」を押します。","「確認表を印刷」で印刷し、実物を数えます。","数えた数を入れて「途中保存」。全部入れたら「確定する」を押します。","「結果を印刷」で差の入った結果を印刷します。"],check:"QRの原料はロットごとに「実数調整（棚卸し）」、原料・仕掛品はその日の在庫入力になります。",caution:"実数が空欄の行は変えません。"},
   quality:{title:"本社の品質評価一覧",where:"本社ホーム →「品質評価一覧」",steps:["月を選び、「要確認・不良」「確認待ち」で絞り込みます。","担当の仕入れ担当者は「確認済みにする」を押します（担当がいないときは管理者）。","管理者・本社社員は「確認しました」で自分のお知らせを消します。","写真を付け忘れたときや「写真が保存されていません」と出たときは、「写真を追加」から写真を撮るか選びます（管理者・本社社員・荷受け担当。1件5枚まで）。"],check:"「写真」を押すと、登録した写真が見られます。",caution:"要確認・不良は写真1枚以上が必須です。"},
