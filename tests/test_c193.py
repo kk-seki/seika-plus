@@ -306,7 +306,7 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         self.assertEqual(len(page.evaluate("()=>seikaLayerIds('v188RolePayload')")), 7)
-        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('v1115RenderTrimming')")), 6)
+        self.assertEqual(len(page.evaluate("()=>seikaLayerIds('v1115RenderTrimming')")), 7)  # c217 で1つ追加
         keys = page.evaluate("""()=>{const p=JSON.parse(JSON.stringify(cloudPayloadBase()));p.records=[{id:'r1'}];p.wasteRecords=[{id:'w1'}];p.movements=[{id:'m1'}];p.operationLogs=[{id:'o'}];
           const k=(ro,ready)=>{historyTablesReady=ready;return Object.keys(v188RolePayload(JSON.parse(JSON.stringify(p)),ro)).sort()};
           return {clerk:k('clerk',true),hq:k('hq_worker',true),adminReady:k('admin',true),adminNot:k('admin',false)}}""")
