@@ -247,8 +247,11 @@ class HqStockNavigation(unittest.TestCase):
         self.assertIn('50.0', hakusai)   # 歩留まり 50%
         self.assertIn('25.0', hakusai)   # 50kg ÷ 2人時
         self.assertIn('下回り', hakusai)
+        self.assertIn('目標まであと 35.0kg', hakusai)  # c220：人時生産性は目標（60kg）
+        self.assertIn('人時生産性が目標に届かなかった 1回', hakusai)
         cab = page.locator('#h2YdBody .card', has_text='キャベツ').first.inner_text()
         self.assertNotIn('下回り', cab)  # 80%・60kg/人時は達成
+        self.assertIn('目標達成', cab)
         page.evaluate("()=>hqYieldPage('', '日報')")
         page.wait_for_function("()=>document.querySelector('#h2YdBody').textContent.includes('標準を下回り')")
         for tab in ('推移', '平均'):
@@ -270,6 +273,7 @@ class HqStockNavigation(unittest.TestCase):
         self.assertIn('1件', alert)
         self.assertIn('白菜', alert)
         self.assertNotIn('キャベツ', alert)
+        self.assertIn('目標60kg・あと35.0kg', alert)
         page.locator('#y196Alert button', has_text='確認しました').click()
         page.wait_for_function("()=>!document.getElementById('y196Alert')")
         self.assertIn(['hq_yield_alert_dismiss_v1199c196', {'p_work_ids': ['W6']}], page.evaluate("()=>__rpcs"))
@@ -288,6 +292,7 @@ class HqStockNavigation(unittest.TestCase):
         self.assertIn('50.0', text)     # 歩留まり 40÷80
         self.assertIn('20.0', text)     # 40kg ÷ 2人時
         self.assertIn('下回り', text)
+        self.assertIn('目標まであと 10.0kg', text)  # c220
         self.assertIn('出来高', text)
         self.assertIn('単協 JAみどり', text)
 
