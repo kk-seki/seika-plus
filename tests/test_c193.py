@@ -82,9 +82,9 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrHome')")
-        self.assertEqual(len(ids), 21)
+        self.assertEqual(len(ids), 22)  # c222 で1つ追加
         self.assertEqual(ids[0], "02-core:v199QrHomeCore")
-        self.assertEqual(ids[-1], "37-c163-returns:homeBase")
+        self.assertEqual(ids[-1], "45-c222-storage-check:c222QrHomeBase")
         self.assertTrue(page.evaluate("()=>typeof seikaBase_qrHome==='function'&&window.qrHome===qrHome"))
         page.evaluate("()=>qrHome()")
         page.wait_for_timeout(500)
@@ -99,9 +99,9 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('home')")
-        self.assertEqual(len(ids), 14)
+        self.assertEqual(len(ids), 15)  # c222 で1つ追加
         self.assertEqual(ids[0], "02-core:v195HomeCore")
-        self.assertEqual(ids[-1], "04-honsha:hqHomeBase")
+        self.assertEqual(ids[-1], "45-c222-storage-check:c222HomeBase")
         self.assertTrue(page.evaluate("()=>typeof seikaBase_home==='function'&&window.home===home"))
         page.evaluate("()=>home()")
         page.wait_for_timeout(500)
@@ -152,9 +152,9 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrSaveLotMovement')")
-        self.assertEqual(len(ids), 13)
+        self.assertEqual(len(ids), 14)  # c222 で1つ追加
         self.assertEqual(ids[0], "02-core:v161QrSaveLotMovementCore")
-        self.assertEqual(ids[-1], "17-c86-container-weight:saveBase")
+        self.assertEqual(ids[-1], "45-c222-storage-check:c222SaveMoveBase")
         self.assertEqual(ids.count("02-core:reset:v136QrSaveLotMovementCore"), 2)
         page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;
           __T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:20,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:ymdKey(new Date())}];
@@ -218,10 +218,10 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrOperationLotPage')")
-        self.assertEqual(len(ids), 11)
+        self.assertEqual(len(ids), 12)  # c222 で1つ追加
         self.assertEqual(ids[0], "02-core:v161QrOperationLotPageCore")
         self.assertEqual(ids.count("02-core:reset:v136QrOperationLotPageCore"), 2)
-        self.assertEqual(ids[-1], "17-c86-container-weight:opBase")
+        self.assertEqual(ids[-1], "45-c222-storage-check:c222OpPageBase")
         page.evaluate("""()=>{__T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:20,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:'2026-12-01'}]}""")
         for kind, label in (('out', '出庫を登録'), ('waste', '廃棄を登録'), ('adjust', '実数調整を登録')):
             page.evaluate("k=>qrOperationLotPage(k,'QK1')", kind)
