@@ -410,7 +410,7 @@ async function c130GapPage(msg=""){
  pageShell("GAP一覧（認証）","読み込んでいます",'<div class="card"><div class="notice">読み込んでいます。</div></div>');
  const [rows,jrun]=await Promise.all([c130Gap(true),c174LastRun()]);if(currentScreen!=="c130GapPage")return;
  if(rows===null)return pageShell("GAP一覧（認証）","",`<div class="err">${NEED_SQL}</div>`);
- const today=todayKey(),exp=rows.filter(g=>c130Status(g,today)==="expired"),soon=rows.filter(g=>c130Status(g,today)==="soon");
+ const today=todayKey(),exp=rows.filter(g=>c130Status(g,today)==="expired"),soon=rows.filter(g=>c130Status(g,today)==="soon");const ok=rows.filter(g=>c130Status(g,today)==="ok");
  const last=rows.reduce((a,g)=>!a||String(g.imported_at)>String(a.imported_at)?g:a,null);
  const tr=(g,cls="")=>`<tr class="${cls}"><td>${esc(g.coop_name)}</td><td>${esc(g.item_name)}</td><td>${esc(g.certification)}</td><td>${esc(c130Md(g.expires_on))}</td><td>${esc(g.note||"")}</td></tr>`;
  const tbl=list=>`<div style="overflow:auto"><table class="table" style="font-size:13px"><tr><th>単協名・仕入先</th><th>品目</th><th>認証</th><th>有効期限</th><th>備考</th></tr>${list.map(g=>tr(g)).join("")}</table></div>`;
@@ -421,9 +421,9 @@ async function c130GapPage(msg=""){
   <button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c130Template",[])}>取り込み用のひな形をダウンロード</button>
   <button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c130BackfillPage",[])}>在庫が残るロットに入れる</button></div>
  ${c174Card(jrun)}
- <div class="card ${exp.length?"err":""}"><b>期限切れ（${exp.length}件）</b><div class="small">QR入庫で自動では入りません。更新後の一覧を取り込んでください。</div>${exp.length?tbl(exp):""}</div>
- <div class="card ${soon.length?"warn":""}"><b>${SOON_DAYS}日以内に期限が切れる（${soon.length}件）</b>${soon.length?tbl(soon):""}</div>
- <div class="card"><details><summary style="font-weight:800;cursor:pointer">すべて見る（${rows.length}件）</summary>${tbl(rows)}</details></div>`);
+ <div class="card ${exp.length?"err":""}"><details><summary style="font-weight:800;cursor:pointer">期限切れ（${exp.length}件）</summary><div class="small">QR入庫で自動では入りません。更新後の一覧を取り込んでください。</div>${exp.length?tbl(exp):""}</details></div>
+ <div class="card ${soon.length?"warn":""}"><details><summary style="font-weight:800;cursor:pointer">${SOON_DAYS}日以内に期限が切れる（${soon.length}件）</summary>${soon.length?tbl(soon):""}</details></div>
+ <div class="card"><b>有効（${ok.length}件）</b>${ok.length?tbl(ok):'<div class="small">ありません</div>'}</div>`);
 }
 /* 入口：QR在庫管理ホーム（管理者）とメニュー */
 async function c130InjectHome(tries=0){
