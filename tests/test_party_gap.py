@@ -191,6 +191,12 @@ class PartyGapBrowserTests(unittest.TestCase):
         text = page.inner_text("#app")
         self.assertIn("30日以内に期限が切れる（1件）", text)
         self.assertIn("登録 3件", text)
+        # c218：有効なものは開いて見える。期限切れ・切れかけは折りたたむ
+        self.assertIn("有効（1件）", text)
+        self.assertIn("人参", text)
+        self.assertNotIn("キャベツ", text)
+        self.assertNotIn("白菜", text)
+        self.assertEqual(page.evaluate("()=>[...document.querySelectorAll('#app details')].filter(d=>/期限切れ|期限が切れる/.test(d.querySelector('summary').innerText)).map(d=>d.open)"), [False, False])
         worker = self.open_app("worker")
         worker.evaluate("()=>c130GapPage('')")
         self.assertIn("管理者だけ", worker.evaluate("()=>window.__x.alerts.join()"))
