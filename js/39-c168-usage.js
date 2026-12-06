@@ -15,7 +15,7 @@ const SCREEN={home:"ホーム",hqHome:"本社ホーム",hqPrepHome:"本社 下�
  qrScannedLotActionPage:"読み取ったロットの操作",qrTotalsPage:"QR在庫の合計",v1144QrOutboundHistoryPage:"出庫の履歴",v1102QualityPage:"品質評価",
  inventory:"在庫表",inventoryManagementPage:"在庫の管理",weeklyData:"週のデータ",purchasePrices:"仕入れ価格",wasteListPage:"廃棄の一覧",wasteManagementPage:"廃棄の管理",
  meshContainerPage:"網コン",lineCopyPage:"LINE用コピー",v194DestinationsPage:"出庫先",c81AnalysisPage:"分析",c83ViaPage:"経由",c84SlipPage:"伝票",
- c113CorrectPage:"出庫の訂正",c117ReportList:"日報の一覧",c117ReportPage:"日報",c130GapPage:"GAP",c130BackfillPage:"GAPの後付け",c130MergePage:"GAPのまとめ",
+ c113CorrectPage:"出庫の訂正",c117ReportList:"日報の一覧",c117ReportPage:"日報",c130GapPage:"GAP",c222Page:"保管期限チェック",c130BackfillPage:"GAPの後付け",c130MergePage:"GAPのまとめ",
  c140ShipPlanPage:"出荷予定（積み込み表）",c140AliasPage:"品目の読み替え",c142ImportPage:"産地報告書の取り込み",c142PreviewPage:"産地報告書の確認",
  c153GapPage:"出荷予定と確定のちがい",c154SalesCustomersPage:"営業担当の客先",c165AskPage:"AIに聞く",c168UsagePage:"利用状況",c219UsageDetailPage:"利用状況 困っている所",
  v1200ProductionHome:"生産ホーム",v1200Trimming:"下処理（トリミング）",v1200DailyReport:"下処理の日報",v1208CandidatePage:"候補",

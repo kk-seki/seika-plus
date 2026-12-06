@@ -2,7 +2,7 @@
    SEIKA_SQL_LATEST は、このアプリの版が必要とするSQLのいちばん新しい番号（db/ のいちばん大きい番号と同じ。テストで確かめる）。
    本番の実行記録（seika_sql_applied）に無い番号があれば、管理者のホームの上に知らせる。
    知らせるのは平田のアカウントだけ（087。ほかの管理者にはサーバーが一覧を返さない）。 */
-const SEIKA_SQL_LATEST="092";
+const SEIKA_SQL_LATEST="093";
 let c191Missing=null;
 function c191Numbers(latest=SEIKA_SQL_LATEST){const n=Number(latest);return Array.from({length:n},(_,i)=>String(i+1).padStart(3,"0"))}
 function c191MissingFrom(list,latest=SEIKA_SQL_LATEST){const have=new Set((list||[]).map(x=>String(x?.no||x)));return c191Numbers(latest).filter(n=>!have.has(n))}
