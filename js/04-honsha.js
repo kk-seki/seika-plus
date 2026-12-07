@@ -1099,13 +1099,19 @@ function opOf(k){return OP[String(k||"").toUpperCase()]||""}
 X.opOf=opOf;
 
 /* --- いま動いている作業（全端末で同じ一覧。自動で更新） --- */
+/* c223：休憩が長く続いている（再開の押し忘れ）。休憩に入ってから60分以上で知らせる */
+const C223_LONG_BREAK_MIN=60;
+function h2C223BreakStart(w,pauses){if(w?.pause_kind!=='休憩')return null;const open=(pauses||[]).filter(p=>p.work_id===w.id&&!p.end_at&&p.kind==='休憩').map(p=>p.start_at).sort();if(open.length)return open[0];const h=(w.history||[]).filter(x=>x?.action==='休憩'&&x.at).map(x=>x.at).sort();return h.length?h[h.length-1]:null}
+function h2C223BreakMin(w,pauses){const at=h2C223BreakStart(w,pauses);if(!at)return null;const m=Math.floor((Date.now()-Date.parse(at))/60000);return Number.isFinite(m)?m:null}
+function h2C223LongBreakHtml(w,pauses,big){const m=h2C223BreakMin(w,pauses);if(m==null||m<C223_LONG_BREAK_MIN)return'';const at=h2C223BreakStart(w,pauses);
+ return `<div class="err" style="margin-top:8px${big?';font-size:18px':''}"><b>休憩に入ってから ${Math.floor(m/60)?`${Math.floor(m/60)}時間`:''}${m%60}分たっています（${esc(time2(at))}から）。</b><br>もう作業を始めていたら、「休憩から再開する」を押して、作業を始めた時刻を入れてください。</div>`}
 function workCard(w,mem,mats){
  const people=mem.filter(m=>m.work_id===w.id&&!m.end_at);
  const lots=mats.filter(m=>m.work_id===w.id);
  const label=w.pause_kind?`${w.pause_kind}中${people.length?"（一部作業中）":""}`:w.status==="入力待ち"?"作業終了・数量未入力":w.status;
  const title=w.kind==="下処理"?`${esc(w.raw_item_name||"")} → ${esc(w.product_name||"")}`:esc(w.task_name);
  return `<div class="card h2Work s${esc(w.status)}"><div class="itemHead"><div><b style="font-size:20px">${esc(w.place||"場所なし")}</b></div><span class="h2Badge h2B${esc(w.status)}">${esc(label)}</span></div>
- <div style="font-size:18px;font-weight:900;margin-top:4px">${title}</div>
+ <div style="font-size:18px;font-weight:900;margin-top:4px">${title}</div>${h2C223LongBreakHtml(w,null,false)}
  ${lots.length?`<div class="small">原料：${esc(lots.map(l=>l.lot_no).slice(0,2).join("、"))}${lots.length>2?` ほか${lots.length-2}ロット`:""}</div>`:""}
  <div class="small">開始 ${time2(w.started_at)}　${w.status==="入力待ち"?"作業者：入力を待っています":`作業者 ${people.length}名：${esc(people.map(p=>p.staff_name).join("、"))}`}</div>
  <button class="btn btn2" style="width:100%;margin-top:8px" ${btnAttr("hqWorkPage",[w.id])}>開く</button></div>`;
@@ -1301,11 +1307,11 @@ async function opScan(k){
 function h2C124PrepOpen(w){return w?.kind==='下処理'&&w?.confirm_status!=='確定'&&w?.stock_applied===false&&w?.review_status!=='confirmed'}
 function h2C124TimeEditable(w){return h2C124PrepOpen(w)&&w?.status!=='取消'}
 function h2C124CanDelete(w){return h2CanBoss()||(db.role==='hq_prep'&&h2C124PrepOpen(w))}
-function h2PauseControlsHtml(w){
+function h2PauseControlsHtml(w,pauses){
  const resume=w.pause_kind?`<button class="btn hqBtnPrep" style="width:100%;min-height:60px;margin-top:8px" ${btnAttr('h2PauseOpen',[w.id,'再開'])}>${esc(w.pause_kind)}から再開する</button>`:'';
  const add=w.pause_kind==='休憩'?`<button class="btn btn2" style="width:100%;min-height:60px;margin-top:8px" ${btnAttr('h2PauseOpen',[w.id,'追加'])}>休憩に入る人を追加</button>`:'';
  const start=!w.pause_kind?`<div class="row" style="margin-top:8px"><button class="btn btn2" ${btnAttr('h2PauseOpen',[w.id,'休憩'])}>休憩</button><button class="btn btn2" ${btnAttr('h2PauseOpen',[w.id,'中断'])}>中断（別の作業へ）</button></div>`:'';
- return `<div class="card" id="c116PauseControls"><b>休憩・中断</b><div class="small">休憩に入らない人だけを選ぶと、残りの全員の時間を止めます。中断中は別の作業に移れます。</div>${resume}${add}${start}<div id="c116PauseBox"></div></div>`;
+ return `<div class="card" id="c116PauseControls"${w.pause_kind?' style="border:3px solid #b45309"':''}><b>休憩・中断</b>${w.pause_kind?`<div style="font-size:19px;font-weight:800;color:#b45309;margin-top:4px">いま${esc(w.pause_kind)}中です</div>`:''}<div class="small">休憩に入らない人だけを選ぶと、残りの全員の時間を止めます。中断中は別の作業に移れます。</div>${h2C223LongBreakHtml(w,pauses,true)}${resume}${add}${start}<div id="c116PauseBox"></div></div>`;
 }
 function h2PauseHistoryHtml(pauses,mem){return pauses.map((p,i)=>`<div class="small" style="padding:6px 0">${esc(p.kind)} ${dt2(p.start_at)}〜${p.end_at?dt2(p.end_at):'再開待ち'} ／ ${(p.staff_ids||[]).map(sid=>esc(mem.find(m=>m.staff_id===sid)?.staff_name||sid)).join('、')}${i&&p.kind==='休憩'?'（途中から）':''}</div>`).join('')||'<div class="small">まだありません</div>'}
 async function hqWorkPage(id,msg=""){
@@ -1521,9 +1527,10 @@ async function h2C120WorkPage(w,mem,mats,msg='',pauses=[]){
  if(ended)body+=await h2C197SummaryHtml(w,mem,mats);
  if(active&&h2CanPrep()){
   let palletEntries=[];try{const rows=await r2('hq_work_pallet_list_v1199c122',{p_work_ids:[w.id]});palletEntries=Array.isArray(rows)?rows:(Array.isArray(rows?.entries)?rows.entries:[])}catch(e){palletEntries=[]}
+  if(w.pause_kind)body+=h2PauseControlsHtml(w,pauses);  // c223：休憩・中断中は「再開」をいちばん上に
   body+=`<div class="card" id="c112Materials"><b style="font-size:22px">作業中の原料・使用数</b><div class="small">原料は、パレット（大型容器は1基）ごとに記録します。</div><button class="btn c122Read h2Big" style="margin-top:10px" ${btnAttr('h2PalletOpenReader',[w.id])}>原料のQRを読む（1パレット・1基ずつ）</button><div id="c122PalletBox"></div>${mats.map(m=>`<div class="c122Material"><b>${esc(m.item_name)}　${esc(m.lot_no)}</b>${h2PalletRecordsHtml(m,palletEntries)}</div>`).join('')}<details class="c122Manual"><summary>数を手で直す</summary><div class="small">パレット記録ができないときだけ使います。</div>${mats.map(m=>`<label class="label" style="margin-top:8px">${esc(m.item_name)} ${esc(m.lot_no)}（${m.unit==='kg'?'kg':'ケース'}）</label><div class="row"><input id="c112Qty_${esc(m.id)}" class="input" inputmode="decimal" data-c119="1" data-lot="${esc(m.lot_id)}" data-unit="${esc(m.unit)}" data-pack="${esc(m.pack_kg||'')}" value="${m.qty==null?'':hqQty(m.qty)}" placeholder="使った合計数"><button class="btn btn2" ${btnAttr('h2SaveMaterialQty',[w.id,m.id])}>使用数を保存</button></div><button class="btn green" style="width:100%;margin-top:6px" ${btnAttr('h2MatUseAll',[w.id,m.id,'save'])}>使い切った（残り全部・自動で入れて保存）</button><div class="small c119Kg" data-for="c112Qty_${esc(m.id)}"></div>`).join('')}</details></div>`;
  }
- if(active&&h2CanPrep())body+=h2PauseControlsHtml(w);
+ if(active&&h2CanPrep()&&!w.pause_kind)body+=h2PauseControlsHtml(w,pauses);
  if(active)body+=`<div class="card"><b>いまの作業者（${open.length}名）</b>${open.map(m=>`<div class="itemHead" style="padding:6px 0;border-top:1px solid #e2e8f0"><div><b>${esc(m.staff_name)}</b><div class="small">${esc(m.team||'')} ／ 作業 ${time2(m.start_at)}〜</div></div>${h2CanPrep()?`<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${h2C169CanUndo(m,mem,pauses)?`<button class="btn btn2 c169Undo" style="min-height:40px" ${btnAttr('h2C169ResumeUndo',[w.id,m.id,m.staff_name,m.start_at,w.updated_at])}>戻ったのを取り消す</button>`:''}<button class="btn btn2" style="min-height:40px" ${btnAttr('h2WorkLeave',[w.id,m.staff_id,m.staff_name])}>抜ける</button></div>`:''}</div>`).join('')||'<div class="small">いません</div>'}${h2CanPrep()?`${open.length>1?`<button class="btn btn2" style="width:100%;margin-top:8px;min-height:60px" ${btnAttr('h2C137LeaveOpen',[w.id])}>何人かまとめて抜ける</button>`:''}<button class="btn btn2" style="width:100%;margin-top:8px" ${w.pause_kind?'disabled':''} ${btnAttr('h2WorkJoinOpen',[w.id])}>途中から入る人を追加</button><div id="h2JoinBox"></div>`:''}</div>`;
  if(active&&h2CanPrep())body+=`<div class="card"><b>作業終了</b><label class="label" style="margin-top:6px">終了時刻（日本時間）</label><input id="c120EndedAt" type="datetime-local" class="input" value="${esc(C120_END?.id===w.id?C120_END.endedLocal:h2JstLocalNow())}" ${w.pause_kind==='中断'?'disabled':''}><div class="small">${w.pause_kind==='中断'?'中断中は、再開してから終了してください。':w.pause_kind==='休憩'?`<b style="color:#b45309">休憩中の人（${esc(h2C137OnBreak(mem).join('・')||'—')}）は、休憩に入った時刻で作業を抜けたことにして終了します。</b>休憩から戻って続ける人がいるときは、先に「再開」してください。`:'正しい終了時刻に直してから終了できます。開始時刻は日報で訂正します。'}</div><button id="c120EndButton" class="btn hqBtnOut h2Big" style="margin-top:10px" ${w.pause_kind==='中断'?'disabled':''} ${btnAttr('h2C120End',[w.id,w.updated_at])}>作業終了して日報へ</button></div>`;
  if(ended&&h2CanPrep())body+=w.review_status==='submitted'&&!h2CanBoss()?`<div class="card"><b>日報・確認</b><div class="ok" style="font-size:20px;margin-top:6px">提出済みです。社員の確認待ちです。</div><button class="btn btn2" style="width:100%;min-height:60px;margin-top:8px" ${btnAttr('c117ReportPage',[w.id])}>日報を見る</button></div>`:`<div class="card"><b>日報・確認</b><div class="small">作業時間・原料・出来高・廃棄をまとめて編集し、確認へ送ります。</div><button class="btn hqBtnPrep h2Big" style="margin-top:8px" ${btnAttr('c117ReportPage',[w.id])}>日報を入力・編集する</button>${h2C217CanUndo(w)?h2C217UndoHtml(w):''}</div>`;
@@ -1755,7 +1762,7 @@ async function h2PauseOpen(id,kind){
   if(!people.length)throw new Error('対象の作業者がいません');
   if(kind==='再開'&&!waiting.size)throw new Error('再開待ちの休憩・中断が見つかりません');
   C116_PAUSE={id,kind,op:newId(),attempt:null};
-  const atField=kind==='追加'?`<label class="label" style="margin-top:8px">休憩に入った時刻（日本時間）</label><input id="c124PauseAt" type="datetime-local" class="input" value="${esc(h2JstLocalNow())}">`:'';
+  const atField=kind==='追加'?`<label class="label" style="margin-top:8px">休憩に入った時刻（日本時間）</label><input id="c124PauseAt" type="datetime-local" class="input" value="${esc(h2JstLocalNow())}">`:kind==='再開'?`<label class="label" style="margin-top:8px">作業を始めた時刻（日本時間）</label><input id="c223ResumeAt" type="datetime-local" class="input" value="${esc(h2JstLocalNow())}"><div class="small">再開を押し忘れたときは、本当に作業を始めた時刻に直してください。</div>`:'';
   box.innerHTML=`<div class="notice" style="margin-top:8px"><b>${esc(kind==='後入力'?'押し忘れた休憩':kind)}</b><div class="small">${kind==='再開'?'この作業に戻る人を選んでください。別の作業中の人は、先にそちらから抜けてください。':kind==='追加'?'いま作業中の人を選び、休憩に入った時刻を入れてください。':kind==='中断'?'参加中の全員の時間を止めます。中断後は、別の作業を始められます。':'休憩に入らない人だけにチェックしてください。何も選ばなければ全員が休憩します。'}</div>${atField}
    ${kind==='後入力'?`<div class="row" style="margin-top:8px"><div><label class="label">休憩の開始</label><input id="c116BreakStart" type="datetime-local" class="input" value=""></div><div><label class="label">休憩の終了</label><input id="c116BreakEnd" type="datetime-local" class="input" value=""></div></div>`:''}
    ${kind==='中断'?'':`<div style="margin-top:8px"><b>${kind==='再開'?'再開する人':kind==='追加'?'休憩に入る人':'休憩に入らない人'}</b>${people.map(m=>`<label style="display:block;padding:10px 0;font-size:20px"><input type="checkbox" class="c116PausePerson" value="${esc(m.staff_id)}" ${kind==='再開'?'checked':''}> ${esc(m.staff_name)}${kind==='再開'?`（${time2(waiting.get(m.staff_id)?.start_at)}から）`:''}</label>`).join('')}</div>`}
@@ -1769,7 +1776,7 @@ async function h2PauseSave(){
  const s=C116_PAUSE;if(!s||!h2CanPrep()||H2.busy)return;
  const people=[...document.querySelectorAll('.c116PausePerson:checked')].map(el=>el.value);
  const args={p_work_id:s.id,p_operation_id:s.op};let rpc;
- if(s.kind==='再開'){if(!people.length)return alert('再開する人を選んでください');rpc='hq_work_resume_v1199c124';args.p_staff_ids=people}
+ if(s.kind==='再開'){if(!people.length)return alert('再開する人を選んでください');const at=h2JstIso(h2Val('c223ResumeAt'));if(!at)return alert('作業を始めた時刻を正しく入れてください');if(Date.parse(at)>Date.now()+60000)return alert('作業を始めた時刻は、いまより前にしてください');rpc='hq_work_resume_v1199c124';Object.assign(args,{p_staff_ids:people,p_at:at})}
  else if(s.kind==='追加'){if(!people.length)return alert('休憩に入る人を選んでください');const at=h2JstIso(h2Val('c124PauseAt'));if(!at)return alert('休憩に入った時刻を正しく入れてください');rpc='hq_work_pause_add_v1199c124';Object.assign(args,{p_staff_ids:people,p_at:at})}
  else if(s.kind==='後入力'){
   const start=new Date(h2Val('c116BreakStart')),end=new Date(h2Val('c116BreakEnd'));
