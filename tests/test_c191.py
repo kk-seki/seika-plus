@@ -56,7 +56,7 @@ class C191Tests(unittest.TestCase):
         self.assertEqual(got["m1"], [f"{i:03d}" for i in range(86, latest + 1)])
         self.assertEqual(got["calls"], 1)
         self.assertIn(f"まだ本番で実行していないSQLがあります（{latest - 85}件）", got["html"])
-        self.assertIn("086・087", got["html"])
+        self.assertIn(f"{latest - 1:03d}・{latest:03d}", got["html"])  # いちばん新しい番号まで出る（多いときは新しい8件）
         self.assertEqual(page.evaluate("()=>c191Html([])"), "")
         # 平田以外の管理者（サーバーが hidden を返す）・読めないときは何も出さない
         for ret in ("{ok:false,hidden:true}", "(()=>{throw new Error('x')})()"):
