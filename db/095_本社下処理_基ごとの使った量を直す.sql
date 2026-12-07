@@ -1,57 +1,50 @@
 /*
-094_本社下処理_前の日の半端を引き継ぐ.sql（v1.199-c223）
+095_本社下処理_基ごとの使った量を直す.sql（v1.199-c223）
 
 平田さんの決定（2026-12-07）：
-  下処理班は、半端が残ったら計量している。次の日はその半端からスタートする。
-  なのにアプリが「1基目 全量 391kg使った」にしてしまう（1番目は半端だったのに）。
-原因：
-  日報を保存すると原料の行を作り直すので、基ごとの使用記録（hq_work_material_units_v1199c122）が一緒に消える。
-  次の日の作業では、どの基も「まだ使っていない」に見えていた（12/7の「予約可能数が不足しています」もこれ）。
-直し方：
-  基ごとの残りを、記録とロットの本当の残り（在庫 − ほかの未確定の下処理の使用 − この作業の使用）を合わせて出す
-  （hq_c223_unit_state）。多いぶんは1基目から順に使ったものとして減らす。
-  → 前の日に半端（残り70kg）で終わった基は、次の日「残り70kg」から始まり、全量で70kgになる。
-  候補（hq_pallet_candidates_v1199c122）と使用の記録（hq_work_pallet_use_v1199c123）の両方をこの計算にする（同じ名前のまま中身を置き換え）。
+  基（パレット）は番号どおりの順番には使わない（片付けのときに番号を見ていられない）。
+  作業の画面（作業中の原料・使用数）で、1基ずつ使った量を直せるほうがやりやすい。
+  例：前の日に半端で残した基（計量して70kg）を「全量」で読むと平均の391kgになる → 70kgに直す。
+1. hq_work_pallet_fix_v1199c223(p_work_id, p_entry_id, p_used_qty)：記録した基の「使った量」を直す。
+   作業中・未確定の下処理だけ。使った量の合計（原料の使用数）も同じだけ変わる。ロットの残りを超えるときは止まる。
+2. 「全量」の記録がある基は、使った量を直しても「使い切った」とする（次に同じ基が候補に出ない）。
+3. 「全量」は、ロットに残っている量より多くは使えない（基の重さは平均なので、最後の基は残りの量になる）。
+   これまでは「予約可能数が不足しています」で止まっていた（12/7）。
+候補（hq_pallet_candidates_v1199c122）と使用の記録（hq_work_pallet_use_v1199c123）は同じ名前のまま中身を置き換え。
 何度実行しても同じ結果になります。今までのデータは変わりません。
 */
 begin;
 
-create or replace function public.hq_c223_unit_state(p_lot_id uuid,p_work_id uuid)
-returns jsonb language plpgsql stable security definer set search_path to ''
+create or replace function public.hq_work_pallet_fix_v1199c223(p_work_id uuid,p_entry_id uuid,p_used_qty numeric)
+returns jsonb language plpgsql security definer set search_path to ''
 as $f$
-/* パレット／基ごとの残り。
-   1) 基ごとの使用記録（取消していない下処理の分）から残りを出す。
-   2) 日報を保存すると、その作業の基ごとの記録は消える（原料の行を作り直すため）。
-      そこで、ロットの本当の残り（在庫 − ほかの未確定の下処理の使用 − この作業の使用）より多いぶんは、
-      1基目から順に使ったものとして減らす。前の日に半端で残した基は、その残り（計量した重さ）から始まる。 */
-declare l public.hq_lots_v1400%rowtype; definition jsonb; x jsonb; n integer; total numeric; used numeric; mine numeric;
-  nos integer[]:='{}'; totals numeric[]:='{}'; rem numeric[]:='{}'; mines numeric[]:='{}'; i integer; s numeric:=0; truth numeric; excess numeric; cut numeric; result jsonb:='[]'::jsonb;
+declare v public.profiles; w public.hq_works_v1500%rowtype; e public.hq_work_material_units_v1199c122%rowtype;
+  mt public.hq_work_materials_v1500%rowtype; l public.hq_lots_v1400%rowtype; new_used numeric; updated timestamptz;
 begin
-  select * into l from public.hq_lots_v1400 where id=p_lot_id;
-  if not found then return '[]'::jsonb; end if;
-  definition:=public.hq_c122_units(l);
-  for x in select value from jsonb_array_elements(definition->'units') order by (value->>'no')::integer loop
-    n:=(x->>'no')::integer; total:=(x->>'total')::numeric;
-    select coalesce(sum(e.used_qty),0),coalesce(sum(e.used_qty) filter(where e.work_id=p_work_id),0) into used,mine
-    from public.hq_work_material_units_v1199c122 e join public.hq_works_v1500 ew on ew.id=e.work_id
-    where e.lot_id=l.id and e.unit_no=n and e.cancelled_at is null and ew.kind='下処理' and ew.status<>'取消';
-    nos:=nos||n; totals:=totals||total; mines:=mines||mine; rem:=rem||greatest(round(total-used,6),0); s:=s+greatest(round(total-used,6),0);
-  end loop;
-  truth:=coalesce(public.hq_c117_available_qty(l.id,p_work_id),0)-coalesce((select sum(coalesce(m.qty,0)) from public.hq_work_materials_v1500 m where m.work_id=p_work_id and m.lot_id=l.id),0);
-  truth:=greatest(round(truth,6),0);
-  excess:=s-truth;
-  if excess>0 then
-    for i in 1..coalesce(array_length(nos,1),0) loop
-      exit when excess<=0;
-      cut:=least(rem[i],excess); rem[i]:=round(rem[i]-cut,6); excess:=excess-cut;
-    end loop;
+  v:=public.hq_actor_v1400(array['admin','hq_worker','hq_prep']);
+  if p_used_qty is null or p_used_qty<=0 or p_used_qty::text in ('NaN','Infinity','-Infinity') then raise exception '使った量は0より大きい数で入れてください'; end if;
+  new_used:=round(p_used_qty,6);
+  select * into w from public.hq_works_v1500 where id=p_work_id for update;
+  if not found or w.kind<>'下処理' or w.status<>'作業中' or w.confirm_status<>'未確定' then raise exception '使った量は、作業中の下処理だけ直せます。作業終了のあとは日報で直してください'; end if;
+  select * into e from public.hq_work_material_units_v1199c122 where id=p_entry_id and work_id=w.id for update;
+  if not found or e.cancelled_at is not null then raise exception '使用記録が見つかりません。画面を開き直してください'; end if;
+  if e.used_qty=new_used then return jsonb_build_object('ok',true,'already',true); end if;
+  select * into mt from public.hq_work_materials_v1500 where id=e.material_id and work_id=w.id for update;
+  if not found then raise exception '使用原料が見つかりません'; end if;
+  select * into l from public.hq_lots_v1400 where id=e.lot_id for update;
+  if new_used>e.used_qty and new_used-e.used_qty>coalesce(public.hq_c117_available_qty(l.id,w.id),0)-coalesce(mt.qty,0)+1e-6 then
+    raise exception '原料 % の残りが足りません（この基は %まで入れられます）',l.lot_no,round(greatest(coalesce(public.hq_c117_available_qty(l.id,w.id),0)-coalesce(mt.qty,0)+e.used_qty,0),1)::text||case when l.unit='kg' then 'kg' else 'ケース' end;
   end if;
-  for i in 1..coalesce(array_length(nos,1),0) loop
-    result:=result||jsonb_build_array(jsonb_build_object('no',nos[i],'total',totals[i],'remaining',rem[i],'used',round(totals[i]-rem[i],6),'mine',mines[i]));
-  end loop;
-  return result;
+  update public.hq_work_material_units_v1199c122 set used_qty=new_used where id=e.id;
+  update public.hq_work_materials_v1500 set qty=greatest(coalesce(qty,0)-e.used_qty+new_used,0) where id=mt.id returning * into mt;
+  perform public.hq_c117_guard_reservations(w.id);
+  update public.hq_works_v1500 set history=history||jsonb_build_array(jsonb_build_object(
+    'at',now(),'by',v.display_name,'action','パレット／基の使った量を直す','lot_id',e.lot_id,'material_id',e.material_id,
+    'unit_no',e.unit_no,'before',e.used_qty,'after',new_used)),updated_at=now() where id=w.id returning updated_at into updated;
+  return jsonb_build_object('ok',true,'entry_id',e.id,'used_qty',new_used,'material_qty',mt.qty,'updated_at',updated);
 end $f$;
-revoke all on function public.hq_c223_unit_state(uuid,uuid) from public, anon, authenticated;
+revoke all on function public.hq_work_pallet_fix_v1199c223(uuid,uuid,numeric) from public, anon;
+grant execute on function public.hq_work_pallet_fix_v1199c223(uuid,uuid,numeric) to authenticated, service_role;
 
 create or replace function public.hq_work_pallet_use_v1199c123(
   p_work_id uuid,p_lot_id uuid,p_unit_no integer,p_mode text,p_unopened_cases numeric,
@@ -121,12 +114,18 @@ begin
   end if;
   if source='manual' or p_unit_no is null then before_qty:=v_unit_total;
   else
-    -- c223：前の日の半端を引き継ぐ。記録とロットの残りを合わせた、この基の残り
-    select (u->>'remaining')::numeric into before_qty from jsonb_array_elements(public.hq_c223_unit_state(l.id,w.id)) u where (u->>'no')::integer=p_unit_no;
-    before_qty:=round(coalesce(before_qty,0),6);
+    -- c223：「全量」の記録がある基は使い切り（使った量を直していても）
+    select case when bool_or(e.mode='全量') then 0 else v_unit_total-coalesce(sum(e.used_qty),0) end into before_qty
+    from public.hq_work_material_units_v1199c122 e join public.hq_works_v1500 ew on ew.id=e.work_id
+    where e.lot_id=l.id and e.unit_no=p_unit_no and e.cancelled_at is null and ew.kind='下処理' and ew.status<>'取消';
+    before_qty:=coalesce(before_qty,v_unit_total);
+    before_qty:=round(before_qty,6);
   end if;
   if before_qty<=0 then raise exception 'このパレット（基）は、もう使い切っています'; end if;
-  if p_mode='全量' then used:=before_qty;
+  if p_mode='全量' then
+    -- c223：ロットに残っている量より多くは使えない（基の重さは平均なので、最後の基は残りの量にする）
+    used:=least(before_qty,greatest(round(coalesce(public.hq_c117_available_qty(l.id,w.id),0)-coalesce(mt.qty,0),6),0));
+    if used<=0 then raise exception '原料 % は、もう残りがありません',l.lot_no; end if;
   else
     if remaining<=0 or remaining>=before_qty then
       raise exception '残りは、0より大きく%より小さい数で入れてください。残りが0なら「全部使った」を選んでください',before_qty;
@@ -150,7 +149,7 @@ returns jsonb language plpgsql security definer set search_path to ''
 as $f$
 declare v public.profiles; w public.hq_works_v1500%rowtype; l public.hq_lots_v1400%rowtype;
   definition jsonb; x jsonb; n integer; total numeric; used numeric; mine numeric; remaining numeric;
-  units jsonb:='[]'::jsonb; next_no integer; available numeric; pack numeric; unopened numeric; open_kg numeric;
+  units jsonb:='[]'::jsonb; all_used boolean; next_no integer; available numeric; pack numeric; unopened numeric; open_kg numeric;
 begin
   v:=public.hq_actor_v1400(array['admin','hq_worker','hq_prep']);
   select * into w from public.hq_works_v1500 where id=p_work_id;
@@ -159,13 +158,16 @@ begin
   if not found or l.status not in ('在庫あり','在庫なし') then raise exception 'この原料は、まだ使えません'; end if;
   definition:=public.hq_c122_units(l);
   pack:=case when l.unit='kg' then null else public.hq_c117_lot_pack_kg(l) end;
-  -- c223：前の日の半端を引き継ぐ（日報を保存すると基ごとの記録が消えるため、ロットの残りと合わせる）
-  for x in select value from jsonb_array_elements(public.hq_c223_unit_state(l.id,w.id)) loop
-    n:=(x->>'no')::integer; total:=(x->>'total')::numeric; used:=(x->>'used')::numeric; mine:=(x->>'mine')::numeric; remaining:=(x->>'remaining')::numeric;
+  for x in select value from jsonb_array_elements(definition->'units') loop
+    n:=(x->>'no')::integer; total:=(x->>'total')::numeric;
+    select coalesce(sum(e.used_qty),0),coalesce(sum(e.used_qty) filter(where e.work_id=p_work_id),0),coalesce(bool_or(e.mode='全量'),false) into used,mine,all_used
+    from public.hq_work_material_units_v1199c122 e join public.hq_works_v1500 ew on ew.id=e.work_id
+    where e.lot_id=l.id and e.unit_no=n and e.cancelled_at is null and ew.kind='下処理' and ew.status<>'取消';
+    remaining:=case when all_used then 0 else greatest(round(total-used,6),0) end;  -- c223：「全量」の記録がある基は使い切り
     unopened:=case when l.unit='kg' or pack is null or pack<=0 then null else floor(remaining) end;
     open_kg:=case when l.unit='kg' or pack is null or pack<=0 then null else round((remaining-floor(remaining))*pack,3) end;
     units:=units||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('no',n,'total',total,'used',round(used,6),'remaining',remaining,
-      'mine',round(mine,6),'state',case when remaining>=total then 'unused' when remaining>0 then 'partial' else 'done' end,
+      'mine',round(mine,6),'state',case when used=0 and not all_used then 'unused' when remaining>0 then 'partial' else 'done' end,
       'remaining_unopened',unopened,'remaining_open_kg',open_kg)));
   end loop;
   select (value->>'no')::integer into next_no from jsonb_array_elements(units) where value->>'state'='partial' order by (value->>'no')::integer limit 1;
@@ -175,12 +177,12 @@ begin
     'large',(definition->>'source')='container','pack_kg',pack,'source',definition->>'source','units',units,'next_no',next_no,'lot_available',available);
 end $f$;
 
-select public.seika_mark_sql_applied('094', '094_本社下処理_前の日の半端を引き継ぐ.sql');
+select public.seika_mark_sql_applied('095', '095_本社下処理_基ごとの使った量を直す.sql');
 
 commit;
 notify pgrst, 'reload schema';
 
 -- 確認：3行とも「OK」なら成功です
-select '基ごとの残り（半端の引き継ぎ）' as 確認項目, case when to_regprocedure('public.hq_c223_unit_state(uuid,uuid)') is not null then 'OK' else '要確認' end as 判定
-union all select '原料の基の候補', case when pg_get_functiondef('public.hq_pallet_candidates_v1199c122(uuid,uuid)'::regprocedure) like '%hq_c223_unit_state%' then 'OK' else '要確認' end
-union all select '基の使用の記録', case when pg_get_functiondef('public.hq_work_pallet_use_v1199c123(uuid,uuid,integer,text,numeric,numeric,numeric,numeric,uuid)'::regprocedure) like '%hq_c223_unit_state%' then 'OK' else '要確認' end;
+select '基の使った量を直す' as 確認項目, case when to_regprocedure('public.hq_work_pallet_fix_v1199c223(uuid,uuid,numeric)') is not null then 'OK' else '要確認' end as 判定
+union all select '原料の基の候補', case when pg_get_functiondef('public.hq_pallet_candidates_v1199c122(uuid,uuid)'::regprocedure) like '%c223%' then 'OK' else '要確認' end
+union all select '基の使用の記録', case when pg_get_functiondef('public.hq_work_pallet_use_v1199c123(uuid,uuid,integer,text,numeric,numeric,numeric,numeric,uuid)'::regprocedure) like '%c223%' then 'OK' else '要確認' end;

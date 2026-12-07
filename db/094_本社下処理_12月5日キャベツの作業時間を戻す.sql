@@ -1,5 +1,5 @@
 /*
-095_本社下処理_12月5日キャベツの作業時間を戻す.sql（v1.199-c223・データの直し）
+094_本社下処理_12月5日キャベツの作業時間を戻す.sql（v1.199-c223・データの直し）
 
 平田さんの決定（2026-12-07）：「戻してください」
 12/5 キャベツ（ecdeeedd-df4e-43d7-ba01-6804e438fd5f・確定済み）で、昼休憩（11:32）の「再開」が押されないまま午後の作業が続き、
@@ -36,12 +36,12 @@ begin
   update public.hq_works_v1500 set report_breaks=(select jsonb_agg(case when b->>'start_at'='2026-12-05T02:32:52+00:00'
         then jsonb_set(b,'{excluded_staff_ids}',to_jsonb(array(select distinct x from unnest(array(select jsonb_array_elements_text(b->'excluded_staff_ids'))::uuid[]||six) x order by x))) else b end)
       from jsonb_array_elements(report_breaks) b),
-    history=history||jsonb_build_array(jsonb_build_object('at',now(),'by','平田（SQL 095）','action','12/5の作業時間を記録どおりに戻す','added',n_add,'start_fixed',n_fix))
+    history=history||jsonb_build_array(jsonb_build_object('at',now(),'by','平田（SQL 094）','action','12/5の作業時間を記録どおりに戻す','added',n_add,'start_fixed',n_fix))
    where id=w;
   raise notice '足した行 %、開始を直した行 %',n_add,n_fix;
 end $$;
 
-select public.seika_mark_sql_applied('095', '095_本社下処理_12月5日キャベツの作業時間を戻す.sql');
+select public.seika_mark_sql_applied('094', '094_本社下処理_12月5日キャベツの作業時間を戻す.sql');
 
 commit;
 
