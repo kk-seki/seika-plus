@@ -66,7 +66,7 @@ async function c84Collect(slip,cache){
  for(const x of [...d1,...d0])if(c84Hq(x.dest)&&hqDate(x)===slip)out.push(x);
  return out;
 }
-function c84Build(items,date){
+function c84Build(items,date,manual){
  const map=new Map;
  for(const x of items){
   const hq=c84Hq(x.dest),hqRun=hq?(x.run||"便の記録なし"):(x.sameRun||"");
@@ -78,6 +78,14 @@ function c84Build(items,date){
   g.mv.push({id:x.id,qty:x.qty,count:x.count,kg:x.kg,kgSet:x.kgSet,pack:x.pack,unit:x.unit});
   g.qty+=x.qty;if(x.big){g.count+=x.count||0;if(x.kg===null||!Number.isFinite(x.kg))g.kgOk=false;else g.kg+=x.kg}
   t.lines.set(lk,g);
+ }
+ /* c224：QR管理していない品目（手入力の行）。この日付の伝票に足す */
+ for(const m of manual||[]){
+  if(!m||m.deleted_at||String(m.slip_date||"").slice(0,10)!==date||!C84_TO[m.dest])continue;
+  const hq=c84Hq(m.dest),run=String(m.run||"").trim(),tk=hq||run?`${m.dest}|${hq?(run||"便の記録なし"):run}`:m.dest;
+  let t=map.get(tk);if(!t){t={key:tk,dest:m.dest,run:hq?(run||"便の記録なし"):run,runTime:"",date,lines:new Map};map.set(tk,t)}
+  const party=String(m.party||"").trim(),item=String(m.item||"").trim();
+  t.lines.set(`m|${m.id}`,{manual:true,manualId:m.id,fwd:!hq&&!!m.fwd,ship:date,sameRun:hq?"":run,sun:false,item,coop:"",cert:"",party,name:party?`${item}　${party}`:item,mv:[],hq,day:"",origin:m.origin||"",received:m.received_date||"",pack:c84Pack(m.pack),big:false,count:0,kg:0,kgOk:true,qty:Number(m.qty||0),unit:m.unit||"",qr_key:"",lot_no:"手入力"});
  }
  const order=c84RunOrder(),dOrder=["埼玉","深谷","本社","荻沼"];
  return [...map.values()].map(t=>c89Sort({...t,lines:[...t.lines.values()]})).sort((a,b)=>dOrder.indexOf(a.dest)-dOrder.indexOf(b.dest)||((order.indexOf(a.run)+99)%99)-((order.indexOf(b.run)+99)%99));
@@ -98,7 +106,7 @@ function c89Rank(dest,item){
  return best;
 }
 function c89Sort(t){if(!C89_ORDER[t.dest])return t;const r=g=>c89Rank(t.dest,g.item);
- t.lines.sort((a,b)=>(a.fwd?1:0)-(b.fwd?1:0)||r(a)-r(b)||(r(a)===999?String(a.item).localeCompare(String(b.item),"ja"):0)||String(a.received||"").localeCompare(String(b.received||""))||String(a.party||"").localeCompare(String(b.party||""),"ja"));return t}
+ t.lines.sort((a,b)=>(a.fwd?1:0)-(b.fwd?1:0)||(a.manual?1:0)-(b.manual?1:0)||r(a)-r(b)||(r(a)===999?String(a.item).localeCompare(String(b.item),"ja"):0)||String(a.received||"").localeCompare(String(b.received||""))||String(a.party||"").localeCompare(String(b.party||""),"ja"));return t}
 function c89Blank(n,keep){return Array.from({length:Math.max(0,n)},(_,k)=>({blank:true,keep:k<keep}))}
 function c89Pages(t){
  const today=t.lines.filter(g=>!g.fwd),fwd=t.lines.filter(g=>g.fwd),head=`【${c84Md(c84Add(t.date,1))}　納品分　先送り】`;
@@ -116,16 +124,16 @@ function c89Pages(t){
 }
 function c89HqPages(t){const cap=C89_PER-C89_KEEP,ls=t.lines,pages=[];
  for(let i=0;i<Math.max(ls.length,1);i+=cap){const ent=[...ls.slice(i,i+cap).map(g=>({g})),...c89Blank(C89_KEEP,C89_KEEP)];ent.push(...c89Blank(C89_PER-ent.length,0));pages.push(ent)}return pages}
-function c89HqHtml(t,ent,pi,pn){
+function c89HqHtml(t,ent,pi,pn,copy){
  const rows=ent.map(e=>{if(e.blank)return `<tr class="b${e.keep?" keep":""}">${"<td></td>".repeat(9)}</tr>`;const g=e.g,c=c84Cells(g);
   let img="";if(g.qr_key){try{img=`<img src="${c84Qr(location.origin+location.pathname+"?qr="+encodeURIComponent(g.qr_key))}">`}catch(_){}}
   return `<tr class="r"><td class="nm">${esc(g.item)}</td><td class="c">${esc(c.pack)}</td><td class="n">${esc(c.qty)}</td><td class="c u">${esc(c.unit)}</td><td class="og">${esc(g.origin||"")}${g.party?`<br><span>${esc(g.party)}</span>`:""}</td><td class="c gc">${esc(g.cert||"")}</td><td class="c">${esc(c.received)}</td><td></td><td class="q">${img}</td></tr>`}).join("");
  const last=pi===pn-1;
- return `<div class="half"><div class="hqtop"><div class="hqttl">納　品　書</div><span class="pg">${pn>1?`${pi+1} / ${pn}`:""}</span></div>
+ return `<div class="half"><div class="hqtop">${copy?'<span class="ctl">控　え</span>':""}<div class="hqttl">納　品　書</div><span class="pg">${pn>1?`${pi+1} / ${pn}`:""}</span></div>
  <div class="top"><div><div class="dt" style="font-size:18px">${esc(c84Jp(t.date))}</div><div class="run" style="font-size:24px">${esc(t.run)}</div><div class="to">${esc(c84To(t.dest))}　御中</div></div><div class="from"><b>${esc(C84_FROM)}</b><div>${C84_ADDR}</div></div></div>
  <table><colgroup><col style="width:22%"><col style="width:9%"><col style="width:10%"><col style="width:5%"><col style="width:18%"><col style="width:7%"><col style="width:8%"><col style="width:12%"><col style="width:9%"></colgroup>
  <tr class="th"><td>品　　名</td><td>入　数</td><td colspan="2">数　量</td><td>産地（単協）</td><td>GAP</td><td>入荷日</td><td>備　考</td><td>QR</td></tr>${rows}</table>
- ${last?`<div class="foot">上記の通り納品致しました</div>`:""}</div>`;
+ ${last?`<div class="foot">上記の通り納品致しました</div>`:""}${copy?'<div class="ctlnote">この用紙は事務所に保管してください。</div>':""}</div>`;
 }
 function c84Pages(t){
  if(!c84Hq(t.dest))return c89Pages(t);
@@ -158,7 +166,8 @@ const C84_CSS=`.c84Page{width:1122px;height:794px;padding:22px 24px;background:#
 .c84Page td.hd{font-weight:900;font-size:13px}.c84Page td.q{text-align:center;padding:0}.c84Page td.q img{width:calc(42px*var(--k,1));height:calc(42px*var(--k,1));display:block;margin:auto;image-rendering:pixelated}
 .c84Page .hqtop{position:relative;text-align:center}.c84Page .hqttl{display:inline-block;font-size:26px;font-weight:900;border:2px solid #000;border-radius:8px;padding:2px 28px;letter-spacing:4px}.c84Page .hqtop .pg{position:absolute;right:0;bottom:4px;font-size:12px;font-weight:700}.c84Page td.og{white-space:normal;line-height:1.15;text-align:center;font-size:calc(12px*var(--f,1))}.c84Page td.og span{font-size:calc(11px*var(--f,1))}
 .c84Page td.nm .gp{display:inline-block;margin-left:4px;padding:0 3px;border:1.5px solid #000;border-radius:3px;font-size:calc(10.5px*var(--f,1));font-weight:900;line-height:1.25;white-space:nowrap}.c84Page td.gc{font-weight:800;font-size:calc(11px*var(--f,1))}
-.c84Page .foot{margin-top:6px;font-size:13px;font-weight:700;padding-left:20px}`;
+.c84Page .foot{margin-top:6px;font-size:13px;font-weight:700;padding-left:20px}
+.c84Page .hqtop .ctl{position:absolute;left:0;top:2px;border:2.5px solid #000;padding:0 12px;font-size:22px;font-weight:900;letter-spacing:4px}.c84Page .ctlnote{margin-top:8px;border:1.5px solid #000;padding:4px;text-align:center;font-size:15px;font-weight:800}`;
 function c87Fit(pg){
  const hs=[...pg.querySelectorAll(".half")],over=()=>{const r=pg.getBoundingClientRect(),z=r.height/794||1,lim=r.bottom-20*z;return hs.some(h=>[...h.children].some(c=>c.getBoundingClientRect().bottom>lim))};
  pg.style.removeProperty("--k");pg.style.removeProperty("--f");
@@ -166,7 +175,8 @@ function c87Fit(pg){
  for(let k=.95;over()&&k>=.5;k-=.05){pg.style.setProperty("--k",k.toFixed(2));pg.style.setProperty("--f",Math.max(.78,k).toFixed(2))}
 }
 function c87FitAll(root){(root||document).querySelectorAll(".c84Page").forEach(c87Fit)}
-function c84TicketPages(t){if(c84Hq(t.dest)){const hp=c89HqPages(t);return hp.map((ent,i)=>`<div class="c84Page hqPdfPage c89hq">${c89HqHtml(t,ent,i,hp.length)}</div>`)}const ps=c84Pages(t);return ps.map((ent,i)=>`<div class="c84Page hqPdfPage">${c84Half(t,ent,i===ps.length-1,i,ps.length,"nou")}${c84Half(t,ent,i===ps.length-1,i,ps.length,"sei")}</div>`)}
+/* c224：本社工場・荻沼は毎回2枚（1枚目は原紙、2枚目は「控え」＝事務所に保管） */
+function c84TicketPages(t){if(c84Hq(t.dest)){const hp=c89HqPages(t);return [false,true].flatMap(copy=>hp.map((ent,i)=>`<div class="c84Page hqPdfPage c89hq${copy?" c224copy":""}">${c89HqHtml(t,ent,i,hp.length,copy)}</div>`))}const ps=c84Pages(t);return ps.map((ent,i)=>`<div class="c84Page hqPdfPage">${c84Half(t,ent,i===ps.length-1,i,ps.length,"nou")}${c84Half(t,ent,i===ps.length-1,i,ps.length,"sei")}</div>`)}
 async function c84Pdf(idx){
  if(c84Busy)return;const box=document.getElementById("c84Status");const list=idx==null?c84Tickets:[c84Tickets[idx]].filter(Boolean);if(!list.length)return;
  const say=(h,c="notice")=>{if(box)box.innerHTML=`<div class="${c}">${h}</div>`};
@@ -211,9 +221,9 @@ async function c84RangeExcel(){
  if(span>C84_RANGE_MAX)return alert(`期間は${C84_RANGE_MAX}日以内で選んでください（今は${span}日です）。`);
  const box=document.getElementById("c84MonthStatus");c84Busy=true;
  const head=["伝票の日付","出庫先","便","区分","品名","単協・仕入先","GAP","入数","数量","単位","重量kg","産地","入荷日","出庫日","ロットNo."];
- try{const by=new Map,cache=new Map;let n=0;
+ try{const by=new Map,cache=new Map;let n=0;const manual=await c224Load(from,to);
   for(let day=from;day<=to;day=c84Add(day,1)){if(box)box.innerHTML=`<div class="notice">${esc(day)} の伝票を読み込み中です…</div>`;
-   for(const t of c84Build(await c84Collect(day,cache),day)){if(dest&&t.dest!==dest)continue;
+   for(const t of c84Build(await c84Collect(day,cache),day,manual)){if(dest&&t.dest!==dest)continue;
     for(const g of t.lines){const c=c84Cells(g),q=c.qty===""?"":Number(String(c.qty).replace(/,/g,""));
      if(!by.has(t.dest))by.set(t.dest,[]);by.get(t.dest).push([t.date,C84_DEST_LABEL(t.dest),t.run||"",c84Kind(g),g.item,g.party,g.cert||"",c.pack,q,c.unit,c84LineKg(g),g.origin,g.received||"",g.ship,g.lot_no]);n++}}}
   const wb=XLSX.utils.book_new(),cols=[{wch:12},{wch:9},{wch:9},{wch:16},{wch:22},{wch:16},{wch:8},{wch:8},{wch:8},{wch:6},{wch:9},{wch:10},{wch:12},{wch:12},{wch:22}];
@@ -232,7 +242,7 @@ function c86CanEdit(){return["admin","worker"].includes(String(db?.role||""))}
 function c86EditHtml(t,i){
  if(!c86CanEdit())return"";
  const hq=c84Hq(t.dest);
- const rows=t.lines.map((g,j)=>{if(hq&&g.big)return"";const c=c84Cells(g);
+ const rows=t.lines.map((g,j)=>{if(g.manual||hq&&g.big)return"";const c=c84Cells(g);
   const need=g.big&&!g.mv.every(x=>x.kgSet);
   return `<div style="display:flex;gap:6px;align-items:center;justify-content:space-between;border-top:1px solid #e2e8f0;padding:6px 0"><div class="small" style="flex:1;min-width:0"><b>${esc(g.name)}</b><br>${esc(c.pack)}　${esc(c.qty||"（重さ未入力）")}${esc(c.qty?c.unit:"")}${need?'　<span style="color:#b91c1c;font-weight:800">総重量が未入力</span>':""}</div>
   <button class="btn btn2" style="flex:0 0 auto;padding:6px 10px;font-size:14px" ${seikaEventAttrs("click",g.big?"c86EditKg":"c86EditPack",[i,j])}>${g.big?"総重量を入れる・直す":"入数を直す"}</button></div>`}).join("");
@@ -259,25 +269,103 @@ async function c86EditPack(i,j){
  const t=String(v).trim();
  try{for(const x of g.mv)await c86Save(x.id,null,t?c84Pack(t):null);return c84SlipPage(c84Date)}catch(e){alert(c86Err(e))}
 }
+/* ===== c224：QR管理していない品目を、印刷の前に手入力で足す（保存する。SQL 096） ===== */
+const C223_T="qr_slip_manual_lines_v1199c224",C223_UNITS=["cs","kg","個","束","袋","箱","本"];
+let c224Lines=[],c224EditId="",c224Err="";
+function c224Can(){return["admin","worker","clerk"].includes(String(db?.role||""))}
+async function c224Load(from,to){
+ c224Err="";
+ try{const rows=await qrSelect(C223_T,`select=*&slip_date=gte.${from}&slip_date=lte.${to}&deleted_at=is.null&order=created_at.asc&limit=5000`);
+  return(rows||[]).filter(r=>!r.deleted_at&&String(r.slip_date||"").slice(0,10)>=from&&String(r.slip_date||"").slice(0,10)<=to)}
+ catch(e){c224Err=/qr_slip_manual_lines|schema cache|does not exist|404/.test(String(e?.message||e))?"手入力の行の仕組み（SQL 096）がまだ入っていません。":String(e?.message||e);return[]}
+}
+function c224RunOptions(dest,cur){
+ const hq=c84Hq(dest),list=hq?c84RunOrder():["",...C172_SAME_DAY_RUNS];
+ if(cur&&!list.includes(cur))list.push(cur);
+ return list.map(r=>`<option value="${esc(r)}"${r===cur?" selected":""}>${esc(r||"ふつう（埼玉便・深谷便）")}</option>`).join("");
+}
+function c224FormHtml(){
+ if(!c224Can())return"";
+ const m=c224EditId?c224Lines.find(x=>String(x.id)===String(c224EditId))||{}:{};
+ const dest=m.dest||"深谷",hq=c84Hq(dest),v=k=>esc(m[k]??"");
+ return `<div class="card" id="c224Form"><b>${c224EditId?"手入力の行を直す":"QR管理していない品目を足す（手入力）"}</b>
+ <div class="small">伝票の日付 ${esc(c84Jp(c84Date))} の伝票に入ります。保存するので、印刷し直しても・別の端末でも出ます。在庫は変わりません。</div>
+ ${c224Err?`<div class="err" style="margin-top:6px">${esc(c224Err)}</div>`:""}
+ <div class="row" style="margin-top:6px"><div style="flex:1"><label class="label" style="margin-top:0">出庫先</label><select id="c224Dest" class="input" ${seikaEventAttrs("change","c224DestChanged",[])}>${["深谷","埼玉","本社","荻沼"].map(d=>`<option value="${d}"${d===dest?" selected":""}>${d==="本社"?"本社工場":d}</option>`).join("")}</select></div>
+ <div style="flex:1"><label class="label" style="margin-top:0" id="c224RunLabel">${hq?"便（必須）":"伝票"}</label><select id="c224Run" class="input">${c224RunOptions(dest,m.run||(hq?c84RunOrder()[0]:""))}</select></div></div>
+ <div id="c224FwdBox" style="${hq?"display:none":""}"><label class="label">欄</label><select id="c224Fwd" class="input"><option value="0">当日分</option><option value="1"${m.fwd?" selected":""}>先送り（翌日納品分）</option></select></div>
+ <label class="label">品名（必須）</label><input id="c224Item" class="input" value="${v("item")}" placeholder="例：生姜">
+ <div class="row"><div style="flex:1"><label class="label">入数</label><input id="c224Pack" class="input" value="${v("pack")}" placeholder="例：4kg"></div>
+ <div style="flex:1"><label class="label">数量（必須）</label><input id="c224Qty" class="input" inputmode="decimal" value="${v("qty")}" placeholder="例：5"></div>
+ <div style="flex:1"><label class="label">単位</label><input id="c224Unit" class="input" list="c224Units" value="${esc(m.unit||"cs")}"><datalist id="c224Units">${C223_UNITS.map(u=>`<option value="${u}">`).join("")}</datalist></div></div>
+ <div class="row"><div style="flex:1"><label class="label">産地</label><input id="c224Origin" class="input" value="${v("origin")}" placeholder="例：高知"></div>
+ <div style="flex:1"><label class="label">入荷日</label><input id="c224Received" type="date" class="input" value="${esc(String(m.received_date||"").slice(0,10))}"></div></div>
+ <label class="label">単協・仕入先（任意）</label><input id="c224Party" class="input" value="${v("party")}">
+ <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn blue" style="flex:2" ${seikaEventAttrs("click","c224Save",[])}>${c224EditId?"直して保存":"伝票に足す"}</button>${c224EditId?`<button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c224Cancel",[])}>やめる</button>`:""}</div></div>`;
+}
+function c224DestChanged(){
+ const d=document.getElementById("c224Dest")?.value||"深谷",hq=c84Hq(d),run=document.getElementById("c224Run");
+ if(run)run.innerHTML=c224RunOptions(d,hq?c84RunOrder()[0]:"");
+ const lb=document.getElementById("c224RunLabel");if(lb)lb.textContent=hq?"便（必須）":"伝票";
+ const fb=document.getElementById("c224FwdBox");if(fb)fb.style.display=hq?"none":"";
+}
+function c224TicketHtml(t,i){
+ const ms=t.lines.filter(g=>g.manual);
+ const rows=ms.map(g=>{const c=c84Cells(g);return `<div style="display:flex;gap:6px;align-items:center;border-top:1px solid #e2e8f0;padding:6px 0"><div class="small" style="flex:1;min-width:0"><b>${esc(g.name)}</b>${g.fwd?'　<span class="badge">先送り</span>':""}<br>${esc(c.pack)}　${esc(c.qty)}${esc(c.unit)}　${esc(g.origin)}　${esc(c.received)}</div>${c224Can()?`<button type="button" class="btn btn2" style="flex:0 0 auto;padding:6px 10px;font-size:14px" ${seikaEventAttrs("click","c224Edit",[String(g.manualId)])}>直す</button><button type="button" class="btn btn2" style="flex:0 0 auto;padding:6px 10px;font-size:14px" ${seikaEventAttrs("click","c224Delete",[String(g.manualId)])}>消す</button>`:""}</div>`}).join("");
+ const add=c224Can()?`<button type="button" class="btn btn2" style="width:100%;margin-top:6px" ${seikaEventAttrs("click","c224AddTo",[i])}>この伝票にQR管理していない品目を足す</button>`:"";
+ return `${ms.length?`<div style="margin-top:8px"><b class="small">手入力の行（${ms.length}行）</b>${rows}</div>`:""}${add}`;
+}
+function c224AddTo(i){
+ const t=c84Tickets[i];if(!t)return;c224EditId="";
+ const box=document.getElementById("c224Form");if(!box)return;box.outerHTML=c224FormHtml();
+ const d=document.getElementById("c224Dest");if(d){d.value=t.dest;c224DestChanged()}
+ const r=document.getElementById("c224Run");if(r){if(![...r.options].some(o=>o.value===t.run))r.insertAdjacentHTML("beforeend",`<option value="${esc(t.run)}">${esc(t.run)}</option>`);r.value=t.run||""}
+ document.getElementById("c224Form")?.scrollIntoView({behavior:"smooth",block:"start"});document.getElementById("c224Item")?.focus();
+}
+function c224Edit(id){c224EditId=String(id);const box=document.getElementById("c224Form");if(box){box.outerHTML=c224FormHtml();document.getElementById("c224Form")?.scrollIntoView({behavior:"smooth",block:"start"})}}
+function c224Cancel(){c224EditId="";const box=document.getElementById("c224Form");if(box)box.outerHTML=c224FormHtml()}
+function c224Num(v){const t=String(v||"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/,/g,"");return t===""?NaN:Number(t)}
+async function c224Save(){
+ if(!c224Can())return;
+ const val=id=>String(document.getElementById(id)?.value||"").trim();
+ const dest=val("c224Dest"),run=val("c224Run"),item=val("c224Item"),qty=c224Num(val("c224Qty"));
+ if(!item)return alert("品名を入れてください");
+ if(!(qty>0))return alert("数量を数字で入れてください");
+ if(c84Hq(dest)&&!run)return alert("便を選んでください");
+ let ans;
+ try{ans=await callRpc("qr_slip_manual_save_v1199c224",{p_id:c224EditId||null,p_slip_date:c84Date,p_dest:dest,p_run:run,p_fwd:!c84Hq(dest)&&val("c224Fwd")==="1",p_item:item,p_pack:val("c224Pack"),p_qty:qty,p_unit:val("c224Unit"),p_origin:val("c224Origin"),p_received:val("c224Received")||null,p_party:val("c224Party")})}
+ catch(e){return alert(`保存できませんでした。\n${/qr_slip_manual|schema cache|404/.test(String(e?.message||e))?"手入力の行の仕組み（SQL 096）がまだ入っていません。":esc(String(e?.message||e))}`)}
+ if(!ans?.ok)return alert(ans?.message||"保存できませんでした");
+ c224EditId="";return c84SlipPage(c84Date);
+}
+async function c224Delete(id){
+ const m=c224Lines.find(x=>String(x.id)===String(id));
+ if(!confirm(`手入力の行「${m?.item||""}」を伝票から消します。よろしいですか？`))return;
+ try{const a=await callRpc("qr_slip_manual_delete_v1199c224",{p_id:id});if(!a?.ok)return alert("消せませんでした（もう消されているかもしれません）")}
+ catch(e){return alert(`消せませんでした。\n${String(e?.message||e)}`)}
+ if(String(c224EditId)===String(id))c224EditId="";return c84SlipPage(c84Date);
+}
 function c84DayBtn(label,d){return `<button class="btn btn2" style="flex:1;min-width:0;padding:8px 4px;font-size:14px" ${seikaEventAttrs("click","c84SlipPage",[d])}>${esc(label)}</button>`}
 async function c84SlipPage(date){
  setScreen("c84SlipPage",[date]);if(!c84Can())return qrHome();
  c84Date=String(date||c84Date||c84Add(todayKey(),1)).slice(0,10);
  pageShell("伝票発行（埼玉・深谷・本社工場・荻沼）","QR出庫から納品書・請求書を作る",`<div class="notice">読み込んでいます…</div>`);
  let items=[];try{items=await c84Collect(c84Date,new Map)}catch(e){return pageShell("伝票発行（埼玉・深谷・本社工場・荻沼）","エラー",`<div class="err">読み込みに失敗しました。<br>${esc(e?.message||String(e))}</div>`)}
+ const manual=await c224Load(c84Date,c84Date);
  if(currentScreen!=="c84SlipPage")return;
- c84Tickets=c84Build(items,c84Date);
+ c84Tickets=c84Build(items,c84Date,manual);c224Lines=manual;
  const today=todayKey(),sat=c84Dow(today)===6;
  const cards=c84Tickets.map((t,i)=>{const n=t.lines.length,f=t.lines.filter(g=>g.fwd).length,sun=t.lines.filter(g=>g.sun).length,miss=t.lines.filter(g=>g.big&&!(g.kgOk&&g.kg>0)).length;
   return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:18px">${esc(c84Title(t))}</b><span class="badge">${n}行</span></div>
-  <div class="small">伝票の日付：${esc(c84Jp(t.date))}${sun?`　／　日曜積込分 ${sun}行`:""}${f?`　／　先送り ${f}行`:""}　／　${c84Pages(t).length}枚</div>${miss?`<div class="warn" style="margin-top:6px">大型容器 ${miss}行は重さが分かりません。数量欄は空欄になります（手書きで記入してください）。</div>`:""}
+  <div class="small">伝票の日付：${esc(c84Jp(t.date))}${sun?`　／　日曜積込分 ${sun}行`:""}${f?`　／　先送り ${f}行`:""}　／　${c84Hq(t.dest)?`${c89HqPages(t).length*2}枚（原紙と控え）`:`${c84Pages(t).length}枚`}</div>${miss?`<div class="warn" style="margin-top:6px">大型容器 ${miss}行は重さが分かりません。数量欄は空欄になります（手書きで記入してください）。</div>`:""}
   <div style="overflow:auto;margin-top:8px;border:1px solid #cbd5e1;border-radius:8px"><div style="width:561px;height:397px;overflow:hidden"><div style="transform:scale(.5);transform-origin:0 0">${c84TicketPages(t)[0]}</div></div></div>
-  ${c86EditHtml(t,i)}<button class="btn homeBtnSlip" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c84Pdf",[i])}>この伝票を印刷（PDF）</button></div>`}).join("");
+  ${c224TicketHtml(t,i)}${c86EditHtml(t,i)}<button class="btn homeBtnSlip" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c84Pdf",[i])}>この伝票を印刷（PDF）</button></div>`}).join("");
  pageShell("伝票発行（埼玉・深谷・本社工場・荻沼）","QR出庫から納品書・請求書を作る",`<style>${C84_CSS}</style>
  <div class="card"><label class="label">伝票の日付（納品日）</label><input id="c84Date" type="date" class="input" value="${esc(c84Date)}" ${seikaEventAttrs("change","c84DateChanged",[])}>
  <div style="display:flex;gap:6px;margin-top:8px">${c84DayBtn("◀ 前の日",c84Add(c84Date,-1))}${c84DayBtn("今日",today)}${c84DayBtn("明日",c84Add(today,1))}${c84DayBtn("次の日 ▶",c84Add(c84Date,1))}</div>
  ${sat?`<div class="notice" style="margin-top:8px"><b>今日は土曜日です</b><div class="small">日曜日の伝票（今日積む分）と、月曜日の伝票（日曜積込分）を今日のうちに印刷できます。</div><div style="display:flex;gap:6px;margin-top:6px">${c84DayBtn("日曜日の伝票",c84Add(today,1))}${c84DayBtn("月曜日の伝票",c84Add(today,2))}</div></div>`:""}
  <div class="small" style="margin-top:6px">この日付の伝票に載る出庫（取消したものを除く）を集めます。<br>・埼玉・深谷：前の日の出庫。月曜日の伝票には、土曜日に「日曜積込分」で出庫した分も入ります（土曜日の「日曜積込分」は日曜日の伝票には入りません）。<br>・本社工場：本社入荷日（予定）がこの日の出庫。便ごとに1枚です。本社直接入荷（石岡経由）は載りません。<br>・荻沼：入荷日（当日便は出庫した日、翌日便は次の日）がこの日の出庫。便ごとに1枚です。</div></div>
+ ${c224FormHtml()}
  ${c84Tickets.length?`<div class="card"><button class="btn homeBtnSlip" style="width:100%" ${seikaEventAttrs("click","c84Pdf",[null])}>すべての伝票を印刷（PDF・${c84Tickets.length}件）</button><button class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c84Excel",[])}>この日の伝票をExcelで出力</button><div id="c84Status" style="margin-top:8px"></div></div>${cards}`:`<div class="notice">この日付の埼玉・深谷・本社工場・荻沼の伝票に載る出庫はありません。</div>`}
  <div class="card"><b>送った荷物の明細（Excel）</b><div class="small">期間と出庫先を選ぶと、その期間の伝票（伝票の日付で集計）の明細を出力します。伝票の抜けの確認（事務所のコピーとの照合）や社内売りに使えます。「すべて」は出庫先ごとにシートを分けます。</div>
  <div class="row" style="margin-top:6px"><div style="flex:1"><label class="label" style="margin-top:0">はじめ</label><input id="c84From" type="date" class="input" value="${esc(c84Date.slice(0,8)+"01")}"></div><div style="flex:1"><label class="label" style="margin-top:0">終わり</label><input id="c84To" type="date" class="input" value="${esc(c84Date)}"></div></div>
@@ -287,7 +375,7 @@ async function c84SlipPage(date){
 }
 
 function c84DateChanged(){const v=document.getElementById("c84Date")?.value;if(v)return c84SlipPage(v)}
-Object.assign(window,{c87FitAll,c86EditKg,c86EditPack,c84SlipPage,c84DateChanged,c84Pdf,c84Excel,c84MonthExcel,c84RangeExcel,c84Build,c84Collect,c84Title,c84Kind,c84Add,c172SameRun,c84TicketPages,C84_CSS});
+Object.assign(window,{c87FitAll,c224Save,c224Delete,c224Edit,c224Cancel,c224AddTo,c224DestChanged,c224Load,c86EditKg,c86EditPack,c84SlipPage,c84DateChanged,c84Pdf,c84Excel,c84MonthExcel,c84RangeExcel,c84Build,c84Collect,c84Title,c84Kind,c84Add,c172SameRun,c84TicketPages,C84_CSS});
 const st=document.createElement("style");st.textContent='.homeBtnSlip{background:linear-gradient(90deg,#4a044e 0%,#a21caf 52%,#f0abfc 100%) !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,0,0,.3) !important;border-color:transparent !important;}';document.head.appendChild(st);
 const base=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","15-c84-delivery-slips:base",async function(...a){
@@ -319,7 +407,9 @@ try{
    "出庫したあとで総重量や入数を入れる・直すときは、伝票の画面の「総重量・入数を入れる・直す」（本社工場・荻沼の伝票は「入数を直す」）を開いてボタンを押します（管理者・青果社員）。本社へ出庫した分は、貼り紙の印刷画面の「入数（量目と違うとき）」からも直せます。",
    "同じロットを何回かに分けて出庫したときは1行にまとめます。先送り分は「【○/○ 納品分 先送り】」の下にまとめます。",
    "「この伝票を印刷」または「すべての伝票を印刷」でPDFを作り、開いて印刷します。Android端末は縦向きの紙に回したPDFになります。",
-   "QR品目にないものは、表の下の空いた3行に手書きで書き足します。"],
+   "QR管理していない品目（例：生姜・トレビス）は、印刷の前に「QR管理していない品目を足す（手入力）」で足せます（管理者・青果社員・事務員）。出庫先・便（本社工場・荻沼）・欄（埼玉・深谷は当日分か先送り）・品名・入数・数量・単位・産地・入荷日を入れて「伝票に足す」。足した行は保存されるので、印刷し直しても・別の端末でも出ます。各伝票の「手入力の行」から直す・消すができます。在庫は変わりません。",
+   "本社工場・荻沼の伝票は毎回2枚出ます。2枚目は上に「控え」、下に「この用紙は事務所に保管してください。」と入った控えです。原紙を本社工場・荻沼へ持っていき、控えは事務所に置きます。",
+   "それでも足りないときは、表の空いた行に手書きで書き足します。"],
   check:"納品書の各行の右端の小さなQRを読むと、そのロットの画面が開きます（ログインが必要です）。「この日の伝票をExcelで出力」と「送った荷物の明細（Excel）」（期間と出庫先を選ぶ。すべてなら出庫先ごとのシート）で、事務所でパソコンに打ち込まずに使えます。",
   caution:"伝票はアプリに保存しません。出庫を取消・修正したあとは、もう一度印刷してください。本社直接入荷（石岡経由）は載りません。"};
  if(typeof V198_GUIDE_SECTIONS!=="undefined")V198_GUIDE_SECTIONS.c84Slip=sec;
