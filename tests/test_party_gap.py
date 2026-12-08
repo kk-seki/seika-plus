@@ -337,6 +337,49 @@ class PartyGapBrowserTests(unittest.TestCase):
         self.assertNotIn("請　求　書", ogi)
         self.assertEqual(ogi.count('<tr class="r">') + ogi.count('<tr class="b'), 15)
 
+    # ---------- c224：本社・荻沼は控えつきで2枚／QR管理していない品目の手入力 ----------
+    def test_c224_copies_and_manual_lines(self):
+        lots, moves, history = self.slip_data()
+        page = self.open_app(lots=lots, moves=moves, history=history)
+        page.evaluate("""d=>{const m=(id,dest,item,extra={})=>({id,slip_date:d,dest,run:'',fwd:false,item,pack:'4kg',qty:1,unit:'cs',origin:'高知',received_date:'2026-12-08',party:'',deleted_at:null,created_at:'2026-12-08T00:00:00Z',...extra});
+          __T.qr_slip_manual_lines_v1199c224=[m('X1','埼玉','生姜'),m('X2','埼玉','トレビス',{fwd:true,qty:5,origin:'兵庫'}),m('X3','深谷','にんにく'),m('X4','荻沼','生姜',{run:'原料便'}),
+            m('X5','埼玉','消した行',{deleted_at:'2026-12-08T01:00:00Z'}),m('X6','埼玉','別の日',{slip_date:'2000-01-01'})]}""", self.today)
+        page.evaluate("()=>c84SlipPage(ymdKey(new Date()))")
+        page.wait_for_selector("text=すべての伝票を印刷")
+        page.evaluate("async()=>{const d=ymdKey(new Date());window.__tk=c84Build(await c84Collect(d,new Map),d,await c224Load(d,d))}")
+        tickets = page.evaluate("()=>__tk.map(t=>({title:c84Title(t),lines:t.lines.map(g=>[g.item,g.qty,!!g.manual,!!g.fwd])}))")
+        by = {t["title"]: t["lines"] for t in tickets}
+        self.assertEqual(by["埼玉"], [["キャベツ", 4, False, False], ["生姜", 1, True, False], ["トレビス", 5, True, True]])
+        self.assertEqual(by["深谷"], [["にんにく", 1, True, False]])                 # 手入力だけでも伝票ができる
+        self.assertEqual(by["荻沼　原料便"], [["キャベツ", 3, False, False], ["生姜", 1, True, False]])
+        sai = page.evaluate("()=>c84TicketPages(__tk.find(t=>t.dest==='埼玉'))[0]")
+        self.assertLess(sai.index("生姜"), sai.index("納品分　先送り"))
+        self.assertGreater(sai.index("トレビス"), sai.index("納品分　先送り"))
+        # 本社工場・荻沼は原紙と控えの2枚。控えは上に「控え」、下に事務所に保管の文
+        ogi = page.evaluate("()=>c84TicketPages(__tk.find(t=>t.dest==='荻沼'&&t.run==='原料便'))")
+        self.assertEqual(len(ogi), 2)
+        self.assertNotIn("控　え", ogi[0]); self.assertNotIn("事務所に保管", ogi[0])
+        self.assertIn("控　え", ogi[1]); self.assertIn("この用紙は事務所に保管してください。", ogi[1])
+        self.assertEqual(page.evaluate("()=>c84TicketPages(__tk.find(t=>t.dest==='埼玉')).length"), 1)
+        self.assertIn("2枚（原紙と控え）", page.inner_text("#app"))
+        # 手入力の行を足す
+        page.select_option("#c224Dest", "本社")
+        self.assertEqual(page.evaluate("()=>document.getElementById('c224FwdBox').style.display"), "none")
+        page.select_option("#c224Run", "原料便")
+        page.fill("#c224Item", "生姜"); page.fill("#c224Pack", "4kg"); page.fill("#c224Qty", "２")
+        page.fill("#c224Origin", "高知"); page.fill("#c224Received", "2026-12-08")
+        page.click("button:has-text('伝票に足す')")
+        page.wait_for_function("()=>window.__x.rpc.some(x=>x[0]==='qr_slip_manual_save_v1199c224')")
+        call = page.evaluate("()=>window.__x.rpc.find(x=>x[0]==='qr_slip_manual_save_v1199c224')[1]")
+        self.assertEqual({k: call[k] for k in ("p_id", "p_dest", "p_run", "p_fwd", "p_item", "p_pack", "p_qty", "p_unit", "p_origin", "p_received")},
+                         {"p_id": None, "p_dest": "本社", "p_run": "原料便", "p_fwd": False, "p_item": "生姜", "p_pack": "4kg", "p_qty": 2, "p_unit": "cs", "p_origin": "高知", "p_received": "2026-12-08"})
+        self.assertEqual(call["p_slip_date"], self.today)
+        # 消す
+        page.wait_for_selector("text=手入力の行（2行）")
+        page.locator(".card", has_text="埼玉").locator("button:has-text('消す')").first.click()
+        page.wait_for_function("()=>window.__x.rpc.some(x=>x[0]==='qr_slip_manual_delete_v1199c224')")
+        self.assertEqual(page.evaluate("()=>window.__x.rpc.find(x=>x[0]==='qr_slip_manual_delete_v1199c224')[1]"), {"p_id": "X1"})
+
     # ---------- 荻沼へのQR出庫 ----------
     def test_oginuma_outbound_asks_run_like_honsha(self):
         page = self.open_app()
