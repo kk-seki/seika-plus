@@ -149,5 +149,31 @@ def test_imagawa_run_is_separate_same_day_slip_c172(self):
     self.assertIn("深谷　今川便", html)
     self.assertNotIn("先送り", html)  # c173：今川便は当日納品。「翌日分先送り」を選んでいても先送りの見出しにしない
 
+
+@_t
+def test_butsuryu_run_c225(self):
+    # c225：物流部便（スポット）も今川便と同じ。別の伝票で出庫した日に納品。出庫の画面で選ぶとメモの先頭に入る
+    lots, moves, history = self.slip_data()
+    moves += [{"id": "M5", "lot_id": "LA", "cooperative_name": "JA水戸", "operation_meta": {}}]
+    history["TODAY"] += [{"id": "M5", "destination": "埼玉", "item_name": "キャベツ", "qty": 20, "unit": "ケース", "container_type": "ダンボール", "memo": "物流部便", "lot_no": "L-M5", "qr_key": "QM5"}]
+    page = self.open_app(lots=lots, moves=moves, history=history)
+    page.evaluate("()=>c84SlipPage(ymdKey(new Date()))")
+    page.wait_for_selector("text=すべての伝票を印刷")
+    today = page.evaluate("()=>c84Collect(ymdKey(new Date()),new Map).then(it=>c84Build(it,ymdKey(new Date())).map(t=>({title:c84Title(t),lines:t.lines.map(g=>[g.item,g.qty,c84Kind(g)])})))")
+    self.assertIn({"title": "埼玉　物流部便", "lines": [["キャベツ", 20, "物流部便（当日納品）"]]}, today)
+    # 手入力の便の選択肢：埼玉便・今川便・物流部便（深谷便はない）
+    self.assertEqual(page.evaluate("()=>[...document.querySelectorAll('#c224Run option')].map(o=>o.textContent)"), ["埼玉便", "今川便", "物流部便"])
+    # 入数は数字だけなら kg がつく
+    page.fill("#c224Pack", "４"); page.locator("#c224Pack").dispatch_event("blur")
+    self.assertEqual(page.input_value("#c224Pack"), "4kg")
+    # 連続出庫・まとめ出庫：埼玉・深谷のときだけ便の枠が出て、いつもは埼玉便。その他を開いて選ぶとメモの先頭に入る
+    got = page.evaluate("""()=>{document.getElementById('app').insertAdjacentHTML('beforeend','<select id="v135Destination"><option>本社</option><option>深谷</option></select><input id="v135Memo" value="A品"><select id="v135ShipTiming"><option>当日分</option></select>'+c225BoxHtml());
+      const d=document.getElementById('v135Destination'),box=document.getElementById('c225RunBox'),out=[];
+      d.value='深谷';const a=v135ReadDefaults('out').memo;
+      document.getElementById('c225More').open=true;document.querySelector('input[name=c225Run][value="物流部便"]').checked=true;
+      const b=v135ReadDefaults('out').memo;d.value='本社';const c=v135ReadDefaults('out').memo;
+      return [a,b,c,document.getElementById('c225More').querySelectorAll('input').length,c225WithRun('物流部便 A品','物流部便')]}""")
+    self.assertEqual(got, ["A品", "物流部便 A品", "A品", 2, "物流部便 A品"])
+
 if __name__ == "__main__":
     unittest.main()

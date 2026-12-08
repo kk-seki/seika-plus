@@ -12,8 +12,9 @@ const C84_BIG=["網コンテナ","鉄コンテナ","パレテーナ"],C84_ROWS=1
 const C84_RUNS_DEFAULT=["配送便","原料便","市場便"];
 let c84Tickets=[],c84Date="",c84Url="",c84Busy=false;
 const C84_SUN=["日曜積込分","日曜積込分・先送り"];
-/* c172：埼玉・深谷でメモに「今川便」とある出庫は、埼玉便とは別の伝票（例：深谷　今川便）にして、出庫した日に納品する */
-const C172_SAME_DAY_RUNS=["今川便"];
+/* c172：埼玉・深谷でメモに「今川便」とある出庫は、埼玉便とは別の伝票（例：深谷　今川便）にして、出庫した日に納品する
+   c225：物流部便（スポット）も今川便と同じ扱い。出庫の画面で便を選ぶと、メモの先頭に便の名前が入る */
+const C172_SAME_DAY_RUNS=["今川便","物流部便"];
 function c172SameRun(dest,memo){if(c84Hq(dest))return"";const m=String(memo||"").normalize("NFKC");return C172_SAME_DAY_RUNS.find(r=>m.includes(r))||""}
 function c84Dow(d){return new Date(String(d).slice(0,10)+"T00:00:00").getDay()}
 function c84Can(){return["admin","worker","clerk"].includes(String(db?.role||""))}
@@ -282,7 +283,7 @@ async function c224Load(from,to){
 function c224RunOptions(dest,cur){
  const hq=c84Hq(dest),list=hq?c84RunOrder():["",...C172_SAME_DAY_RUNS];
  if(cur&&!list.includes(cur))list.push(cur);
- return list.map(r=>`<option value="${esc(r)}"${r===cur?" selected":""}>${esc(r||"ふつう（埼玉便・深谷便）")}</option>`).join("");
+ return list.map(r=>`<option value="${esc(r)}"${r===cur?" selected":""}>${esc(r||"埼玉便")}</option>`).join("");
 }
 function c224FormHtml(){
  if(!c224Can())return"";
@@ -292,10 +293,10 @@ function c224FormHtml(){
  <div class="small">伝票の日付 ${esc(c84Jp(c84Date))} の伝票に入ります。保存するので、印刷し直しても・別の端末でも出ます。在庫は変わりません。</div>
  ${c224Err?`<div class="err" style="margin-top:6px">${esc(c224Err)}</div>`:""}
  <div class="row" style="margin-top:6px"><div style="flex:1"><label class="label" style="margin-top:0">出庫先</label><select id="c224Dest" class="input" ${seikaEventAttrs("change","c224DestChanged",[])}>${["深谷","埼玉","本社","荻沼"].map(d=>`<option value="${d}"${d===dest?" selected":""}>${d==="本社"?"本社工場":d}</option>`).join("")}</select></div>
- <div style="flex:1"><label class="label" style="margin-top:0" id="c224RunLabel">${hq?"便（必須）":"伝票"}</label><select id="c224Run" class="input">${c224RunOptions(dest,m.run||(hq?c84RunOrder()[0]:""))}</select></div></div>
+ <div style="flex:1"><label class="label" style="margin-top:0" id="c224RunLabel">${hq?"便（必須）":"便"}</label><select id="c224Run" class="input">${c224RunOptions(dest,m.run||(hq?c84RunOrder()[0]:""))}</select></div></div>
  <div id="c224FwdBox" style="${hq?"display:none":""}"><label class="label">欄</label><select id="c224Fwd" class="input"><option value="0">当日分</option><option value="1"${m.fwd?" selected":""}>先送り（翌日納品分）</option></select></div>
  <label class="label">品名（必須）</label><input id="c224Item" class="input" value="${v("item")}" placeholder="例：生姜">
- <div class="row"><div style="flex:1"><label class="label">入数</label><input id="c224Pack" class="input" value="${v("pack")}" placeholder="例：4kg"></div>
+ <div class="row"><div style="flex:1"><label class="label">入数</label><input id="c224Pack" class="input" inputmode="decimal" value="${v("pack")}" placeholder="例：4（kgは自動で入ります）" ${seikaEventAttrs("blur","c225PackKg",[])}></div>
  <div style="flex:1"><label class="label">数量（必須）</label><input id="c224Qty" class="input" inputmode="decimal" value="${v("qty")}" placeholder="例：5"></div>
  <div style="flex:1"><label class="label">単位</label><input id="c224Unit" class="input" list="c224Units" value="${esc(m.unit||"cs")}"><datalist id="c224Units">${C223_UNITS.map(u=>`<option value="${u}">`).join("")}</datalist></div></div>
  <div class="row"><div style="flex:1"><label class="label">産地</label><input id="c224Origin" class="input" value="${v("origin")}" placeholder="例：高知"></div>
@@ -303,10 +304,13 @@ function c224FormHtml(){
  <label class="label">単協・仕入先（任意）</label><input id="c224Party" class="input" value="${v("party")}">
  <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn blue" style="flex:2" ${seikaEventAttrs("click","c224Save",[])}>${c224EditId?"直して保存":"伝票に足す"}</button>${c224EditId?`<button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c224Cancel",[])}>やめる</button>`:""}</div></div>`;
 }
+/* c225：入数は数字だけ入れると kg をつける（例：4 → 4kg） */
+function c225KgText(v){const t=String(v||"").trim().replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));return /^\d+(\.\d+)?$/.test(t)?`${t}kg`:String(v||"").trim()}
+function c225PackKg(){const el=document.getElementById("c224Pack");if(el)el.value=c225KgText(el.value)}
 function c224DestChanged(){
  const d=document.getElementById("c224Dest")?.value||"深谷",hq=c84Hq(d),run=document.getElementById("c224Run");
  if(run)run.innerHTML=c224RunOptions(d,hq?c84RunOrder()[0]:"");
- const lb=document.getElementById("c224RunLabel");if(lb)lb.textContent=hq?"便（必須）":"伝票";
+ const lb=document.getElementById("c224RunLabel");if(lb)lb.textContent=hq?"便（必須）":"便";
  const fb=document.getElementById("c224FwdBox");if(fb)fb.style.display=hq?"none":"";
 }
 function c224TicketHtml(t,i){
@@ -333,7 +337,7 @@ async function c224Save(){
  if(!(qty>0))return alert("数量を数字で入れてください");
  if(c84Hq(dest)&&!run)return alert("便を選んでください");
  let ans;
- try{ans=await callRpc("qr_slip_manual_save_v1199c224",{p_id:c224EditId||null,p_slip_date:c84Date,p_dest:dest,p_run:run,p_fwd:!c84Hq(dest)&&val("c224Fwd")==="1",p_item:item,p_pack:val("c224Pack"),p_qty:qty,p_unit:val("c224Unit"),p_origin:val("c224Origin"),p_received:val("c224Received")||null,p_party:val("c224Party")})}
+ try{ans=await callRpc("qr_slip_manual_save_v1199c224",{p_id:c224EditId||null,p_slip_date:c84Date,p_dest:dest,p_run:run,p_fwd:!c84Hq(dest)&&val("c224Fwd")==="1",p_item:item,p_pack:c225KgText(val("c224Pack")),p_qty:qty,p_unit:val("c224Unit"),p_origin:val("c224Origin"),p_received:val("c224Received")||null,p_party:val("c224Party")})}
  catch(e){return alert(`保存できませんでした。\n${/qr_slip_manual|schema cache|404/.test(String(e?.message||e))?"手入力の行の仕組み（SQL 096）がまだ入っていません。":esc(String(e?.message||e))}`)}
  if(!ans?.ok)return alert(ans?.message||"保存できませんでした");
  c224EditId="";return c84SlipPage(c84Date);
@@ -375,7 +379,7 @@ async function c84SlipPage(date){
 }
 
 function c84DateChanged(){const v=document.getElementById("c84Date")?.value;if(v)return c84SlipPage(v)}
-Object.assign(window,{c87FitAll,c224Save,c224Delete,c224Edit,c224Cancel,c224AddTo,c224DestChanged,c224Load,c86EditKg,c86EditPack,c84SlipPage,c84DateChanged,c84Pdf,c84Excel,c84MonthExcel,c84RangeExcel,c84Build,c84Collect,c84Title,c84Kind,c84Add,c172SameRun,c84TicketPages,C84_CSS});
+Object.assign(window,{c225PackKg,C172_SAME_DAY_RUNS,c87FitAll,c224Save,c224Delete,c224Edit,c224Cancel,c224AddTo,c224DestChanged,c224Load,c86EditKg,c86EditPack,c84SlipPage,c84DateChanged,c84Pdf,c84Excel,c84MonthExcel,c84RangeExcel,c84Build,c84Collect,c84Title,c84Kind,c84Add,c172SameRun,c84TicketPages,C84_CSS});
 const st=document.createElement("style");st.textContent='.homeBtnSlip{background:linear-gradient(90deg,#4a044e 0%,#a21caf 52%,#f0abfc 100%) !important;color:#fff !important;text-shadow:0 1px 2px rgba(0,0,0,.3) !important;border-color:transparent !important;}';document.head.appendChild(st);
 const base=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","15-c84-delivery-slips:base",async function(...a){
