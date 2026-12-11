@@ -1101,7 +1101,7 @@ function v188Home(msg=''){
   const sessions=countSessions().slice().sort((a,b)=>new Date(b.updatedAt||b.startedAt||0)-new Date(a.updatedAt||a.startedAt||0));
   const active=sessions.filter(session=>v188Session(session)&&!v188Confirmed(session)),history=sessions.filter(session=>v188Session(session)&&v188Confirmed(session)),legacy=sessions.filter(session=>!v188Session(session));
   const month=v188MonthValue();
-  pageShell('棚卸しモード',`${esc(v119RoleLabel())} / v1.199`,
+  pageShell('棚卸しモード',`${esc(v119RoleLabel())} / v1.200`,
     `${okHtml(msg)}<div class="card notice"><b>月末棚卸しの流れ</b><div class="small">①対象月と冷蔵庫を選んで開始（その時点で対象月末の在庫が固定されます）　②記入票を印刷して現物確認　③通常在庫入力・QR画面で入力／棚卸し画面で実数・差異理由を編集　④確定すると差異分だけを対象月末日の棚卸し調整として反映　⑤Excel出力（単価欄あり）<br>開始後は、翌日以降の入庫・出庫・調整があっても対象月末の帳簿在庫は変わりません。</div></div>
 ${['room2','room3'].map(room=>{const blocking=v188BlockingSession(room);return blocking?`<div class="card warn"><b>${esc(roomLabel(room))}は今のままでは開始できません</b><div class="small" style="margin-top:6px">進行中の旧棚卸し（${esc(blocking.countNo||blocking.id)} / 状態：${esc(countStatusLabel(blocking))}）が残っています。「棚卸し履歴」を開き、旧棚卸しの中からその棚卸しを破棄または取消すると開始できます。</div></div>`:''}).join('')}
 <div class="card"><b>新しい棚卸しを開始</b><label class="label" style="margin-top:8px">対象月</label><select id="v188TargetMonth" class="input">${v188MonthOptions(month)}</select><button class="btn orange" style="width:100%;margin-top:10px" ${seikaEventAttrs('click','v188StartBoth',[])}>第2・第3をまとめて開始</button><div class="grid" style="margin-top:10px"><button class="btn btn2" ${seikaEventAttrs('click','v188Start',['room2'])}>第2冷蔵庫だけ</button><button class="btn btn2" ${seikaEventAttrs('click','v188Start',['room3'])}>第3冷蔵庫だけ</button></div><div class="small" style="margin-top:8px">第2・第3は同時に進行できます。片方を確定しても もう片方は残ります。</div></div>
@@ -1110,7 +1110,7 @@ ${['room2','room3'].map(room=>{const blocking=v188BlockingSession(room);return b
 }
 function v188Guide(){
   setScreen('inventoryCountGuidePage');if(!v177Allowed())return home();
-  pageShell('月末棚卸しの使い方','管理者・青果社員のみ / v1.199',
+  pageShell('月末棚卸しの使い方','管理者・青果社員のみ / v1.200',
     `<div class="card notice"><b>1. 対象月を選んで開始</b><div class="small">対象月と冷蔵庫を選ぶと、その月の月末時点（当月は本日時点）の通常・片岡・その他・QR在庫が帳簿在庫として固定されます。開始後の入庫・出庫・調整では変わりません（QRロットだけは、確定のときに最新の出庫を含めて計算し直します）。</div></div>
 <div class="card"><b>2. 記入票を印刷して現物確認</b><div class="small">記入票には月末時点の帳簿在庫、量目・入数、仕入先が入ります。A4横です。</div></div>
 <div class="card"><b>3. 実数を入れる</b><div class="small">いつもの通常在庫入力・QR出庫・QR在庫調整で入力し、棚卸し画面の「現在の在庫を実数へ取り込む」で反映します。行ごとの手入力・修正もできます。</div></div>
@@ -3903,7 +3903,7 @@ window.v1208ShowCandidate=v1208ShowCandidate;window.v1208RenameCandidate=v1208Re
   const done=sessions.filter(s=>v188Session(s)&&v188Confirmed(s)).sort((a,b)=>String(b.targetMonth||'').localeCompare(String(a.targetMonth||''))||String(a.room||'').localeCompare(String(b.room||'')));
   const legacy=sessions.filter(s=>!v188Session(s)).sort((a,b)=>new Date(b.updatedAt||b.startedAt||0)-new Date(a.updatedAt||a.startedAt||0));
   const row=s=>`<div class="card"><div class="itemHead"><div><b>${esc(s.countNo||'')}</b><div class="small">${esc(s.roomLabel||'')} / ${esc(v188MonthLabel(s.targetMonth))}末<br>確定：${esc(s.v188ConfirmedAt?dt(s.v188ConfirmedAt):'－')} / 削除予定：${esc(v1205Ymd(v1205ExpireAt(s)))}</div></div><span class="badge normal">確定済み</span></div><div class="mini" style="margin-top:8px"><button class="btn btn2" ${seikaEventAttrs('click','v1205CountArchiveDetail',[s.id])}>開く</button><button class="btn orange" ${seikaEventAttrs('click','v188DownloadExcel',[s.id])}>Excelを出力</button></div></div>`;
-  pageShell('棚卸し履歴',`${esc(v119RoleLabel())} / v1.199`,
+  pageShell('棚卸し履歴',`${esc(v119RoleLabel())} / v1.200`,
    `${okHtml(msg)}<div class="card notice"><b>確定済みの棚卸し</b><div class="small">確定日から3か月を過ぎると自動で削除されます。残しておきたい場合は、削除予定日より前にExcelを出力して文書管理へ保存してください。在庫へ反映済みの棚卸し調整は、削除後も在庫履歴に残ります。</div></div>
 ${done.map(row).join('')||'<div class="card"><div class="small">確定済みの棚卸しはありません。</div></div>'}
 ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.length}件）</b></summary><div style="margin-top:10px">${legacy.map(v186LegacyCard).join('')}</div></details>`:''}
@@ -3912,7 +3912,7 @@ ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.lengt
  window.v1205CountArchiveDetail=function(id){
   const s=countSession(id);if(!s)return window.v1205CountArchivePage('棚卸しが見つかりません。');
   setScreen('v1205CountArchiveDetail',[id]);
-  pageShell(esc(s.countNo||'棚卸し'),`${esc(v119RoleLabel())} / v1.199`,`${v188SessionCard(s)}<div class="small" style="margin-top:6px">削除予定：${esc(v1205Ymd(v1205ExpireAt(s)))}</div><button class="btn btn2" style="width:100%;margin-top:10px" ${seikaEventAttrs('click','v1205CountArchivePage',[])}>棚卸し履歴へ戻る</button>`);
+  pageShell(esc(s.countNo||'棚卸し'),`${esc(v119RoleLabel())} / v1.200`,`${v188SessionCard(s)}<div class="small" style="margin-top:6px">削除予定：${esc(v1205Ymd(v1205ExpireAt(s)))}</div><button class="btn btn2" style="width:100%;margin-top:10px" ${seikaEventAttrs('click','v1205CountArchivePage',[])}>棚卸し履歴へ戻る</button>`);
  };
 })();
 
@@ -4225,7 +4225,7 @@ ${legacy.length?`<details class="card"><summary><b>旧棚卸し（${legacy.lengt
  
 })();
 
-window.APP_VERSION='v1.199';document.title='SEIKA＋ v1.199 現場運用';
+window.APP_VERSION='v1.200';document.title='SEIKA＋ v1.200 現場運用';
 /* ===== v1.199-c23 QRロット詳細から最新の操作を取消 ===== */
 const V1231_CANCELABLE=["出庫","廃棄","出庫・調整減","入庫・調整増","調整","差分なし"];
 let v1231Busy=false;
