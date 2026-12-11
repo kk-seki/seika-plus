@@ -117,9 +117,15 @@ async function c69HqExcel(k){
  const wb=XLSX.utils.book_new(),label=c69Mon(k),done=[];
  try{for(const kind of ["stock","counts","table","waste","yield","usage","quality","worktime"])done.push(await X.excelOut(kind,k,wb))}
  catch(e){return alert(`Excelを作れませんでした（${done.length+1}番目）。\n${(X.h2Err?X.h2Err(e):e.message)||e}`)}
- const file=`本社_月次まとめ_${label}.xlsx`;XLSX.writeFile(wb,file);
- try{await callRpc("hq_monthly_mark_created_v1690",{p_month:`${k}-01`,p_file_name:file})}catch(e){return alert((X.h2Err?X.h2Err(e):e.message)||e)}
- c69NoticeCache=null;c69ArchiveSection(true);
+ /* c228：iPhone では保存の画面が開くとアプリが裏に回り、そのあとの通信が切れて「通信できませんでした」と出ていた
+    （記録はできていても画面が「未処理」のまま）。先に「作成済み」を記録してから、ファイルを保存する。 */
+ const file=`本社_月次まとめ_${label}.xlsx`;let markErr="";
+ try{await callRpc("hq_monthly_mark_created_v1690",{p_month:`${k}-01`,p_file_name:file})}catch(e){markErr=(X.h2Err?X.h2Err(e):e.message)||String(e)}
+ XLSX.writeFile(wb,file);
+ c69NoticeCache=null;
+ const again=()=>{if(document.visibilityState==="visible"){document.removeEventListener("visibilitychange",again);c69ArchiveSection(true)}};
+ document.addEventListener("visibilitychange",again);setTimeout(again,600);
+ if(markErr)setTimeout(()=>alert(`Excelは作りましたが、「作成済み」の記録ができませんでした。\n${markErr}\n電波のよい所で、もう一度「この月の本社Excelをまとめて作る」を押してください。`),800);
 }
 async function c69HqSaved(k){
  if(!document.getElementById(`c69Saved_${k}`)?.checked)return alert("デスクネッツへ保管したことを確認して、チェックを入れてください");
