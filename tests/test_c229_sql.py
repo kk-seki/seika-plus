@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL97 = (ROOT / 'db/097_本社直接入荷の仕入れ担当者.sql').read_text(encoding='utf-8')
+SQL98 = (ROOT / 'db/098_本社の品目の仕入れ担当者_固定.sql').read_text(encoding='utf-8')
 SCRATCH = Path('/tmp/jai-scratch/c222')
 TIMEOUT = 60
 
@@ -30,6 +31,9 @@ SCHEMA = r"""
 do $$ begin create role anon; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role; exception when duplicate_object then null; end $$;
+create schema if not exists auth;
+create table public.profiles(id uuid primary key, legacy_user_id text, display_name text, active boolean default true);
+insert into public.profiles values ('00000000-0000-0000-0000-0000000000d3','sakamoto','坂本 美穂',true);
 create table public.qr_lots(id uuid primary key, item_name text, purchase_staff text, purchase_staff_profile_id uuid, received_date date);
 create table public.hq_lots_v1400(id serial primary key, item_name text, source_lot_id uuid, purchase_staff text, purchase_staff_profile_id uuid);
 create function public.hq_fill_purchase_staff_v1500() returns trigger language plpgsql as $$ begin return new; end $$;
@@ -42,7 +46,7 @@ insert into public.qr_lots values
  ('10000000-0000-0000-0000-000000000003','長葱','関 宏世','00000000-0000-0000-0000-0000000000d2',current_date-1),
  ('10000000-0000-0000-0000-000000000004','ニラ','斎藤（大）',null,current_date-1),
  ('10000000-0000-0000-0000-000000000005','さつま芋','関 宏世','00000000-0000-0000-0000-0000000000d2',current_date-400);
-insert into public.hq_lots_v1400(item_name,source_lot_id,purchase_staff) values ('長葱',null,null),('ニラ',null,null),('長葱','10000000-0000-0000-0000-000000000003','関 宏世'),('さつま芋',null,'');
+insert into public.hq_lots_v1400(item_name,source_lot_id,purchase_staff) values ('長葱',null,null),('ニラ',null,null),('長葱','10000000-0000-0000-0000-000000000003','関 宏世'),('さつま芋',null,''),('里芋',null,null),('青葱',null,null);
 """
 
 
@@ -89,6 +93,8 @@ class C229SqlTests(unittest.TestCase):
         cls.psql(SCHEMA)
         cls.psql(SQL97)
         cls.psql(SQL97)  # 2回実行しても同じ
+        cls.psql(SQL98)
+        cls.psql(SQL98)
 
     @classmethod
     def command(cls, command):
@@ -117,11 +123,13 @@ class C229SqlTests(unittest.TestCase):
     def test_fill(self):
         rows = self.psql("select item_name||':'||coalesce(purchase_staff,'') from public.hq_lots_v1400 order by id", True).splitlines()
         # 長葱は石岡でいちばん多い斎藤さん。ニラは担当者のIDがない記録しかないので空のまま。石岡を通ったロットはそのまま。1年より前の記録は使わない
-        self.assertEqual(rows, ["長葱:斎藤 大明", "ニラ:", "長葱:関 宏世", "さつま芋:"])
+        self.assertEqual(rows, ["長葱:斎藤 大明", "ニラ:", "長葱:関 宏世", "さつま芋:", "里芋:坂本 美穂", "青葱:"])  # 里芋は決めた担当（098）、青葱は担当なし
         # これから登録するロットにも入る
         self.psql("insert into public.hq_lots_v1400(item_name) values ('長葱')")
         self.assertEqual(self.psql("select purchase_staff from public.hq_lots_v1400 order by id desc limit 1", True), "斎藤 大明")
-        self.assertEqual(self.psql("select file_name from public.seika_sql_applied where no='097'", True), "097_本社直接入荷の仕入れ担当者.sql")
+        self.psql("insert into public.hq_lots_v1400(item_name) values ('セロリ')")
+        self.assertEqual(self.psql("select purchase_staff from public.hq_lots_v1400 order by id desc limit 1", True), "坂本 美穂")
+        self.assertEqual(self.psql("select file_name from public.seika_sql_applied where no in ('097','098') order by no", True).splitlines(), ["097_本社直接入荷の仕入れ担当者.sql", "098_本社の品目の仕入れ担当者_固定.sql"])
 
 
 if __name__ == '__main__':
