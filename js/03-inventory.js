@@ -576,13 +576,22 @@ seikaLayer("v186NormalPages","03-inventory:",function(session,lines){
       return `<tr class="dataRow"><td>${esc(line.group||'')}</td><td>${esc(line.itemName||'')}</td><td>${esc(v187NormalPackText(line))}</td><td class="${supplier?'':'write'}">${esc(supplier)}</td><td>${fmt(line.systemQty)} ${esc(line.unit||'')}</td><td class="write"></td><td class="write"></td></tr>`}),
     index+1,chunks.length)).join('');
 });
+/* c231：規格別ロット（胡瓜など）は「胡瓜（A）」「胡瓜（B）」…と規格ごとに用紙が分かれて枚数が多すぎた。
+   用紙は品目でまとめ、規格は列で分かるようにする。15行を超えたら2枚目へ。 */
+function c231BaseItem(line){
+  const name=String(line.itemName||'品名未設定'),g=String(line.grade||'').trim();
+  return g&&name.endsWith(`（${g}）`)?name.slice(0,-(g.length+2)):name;
+}
 seikaLayer("v186QrPages","03-inventory:",function(session,lines){
-  const items=[...new Set(lines.map(line=>String(line.itemName||'品名未設定')))].sort((a,b)=>a.localeCompare(b,'ja'));
+  const items=[...new Set(lines.map(c231BaseItem))].sort((a,b)=>a.localeCompare(b,'ja'));
   return items.map(item=>{
-    const chunks=v186Chunk(lines.filter(line=>String(line.itemName||'品名未設定')===item),15);
-    return chunks.map((chunk,index)=>v186PrintPage(`${session.roomLabel} QR在庫 ${item} 記入票`,`${session.countNo} / 印刷時点の最新在庫 / 品目別`,
-      ['ロット','入荷日','荷姿','量目','仕入先','帳簿在庫','実数','備考'],[20,10,11,9,15,12,12,11],
-      chunk.map(line=>`<tr class="dataRow"><td>${esc(line.lotNo||line.qrKey||'')}</td><td>${esc(line.receivedDate||line.received_date||'')}</td><td>${esc(line.containerType||'')}</td><td>${esc(v187QrPackText(line))}</td><td>${esc(line.supplier||'')}</td><td>${fmt(line.systemQty)} ${esc(line.unit||'')}</td><td class="write"></td><td class="write"></td></tr>`),
+    const rows=lines.filter(line=>c231BaseItem(line)===item),graded=rows.some(line=>String(line.grade||'').trim());
+    const chunks=v186Chunk(rows,15);
+    const heads=graded?['ロット','規格','入荷日','荷姿','量目','仕入先','帳簿在庫','実数','備考']:['ロット','入荷日','荷姿','量目','仕入先','帳簿在庫','実数','備考'];
+    const widths=graded?[18,8,9,10,8,13,11,12,11]:[20,10,11,9,15,12,12,11];
+    return chunks.map((chunk,index)=>v186PrintPage(`${session.roomLabel} QR在庫 ${item} 記入票`,`${session.countNo} / 印刷時点の最新在庫 / 品目別${graded?'（規格別の行あり）':''}`,
+      heads,widths,
+      chunk.map(line=>`<tr class="dataRow"><td>${esc(line.lotNo||line.qrKey||'')}</td>${graded?`<td style="text-align:center;font-weight:700">${esc(line.grade||'')}</td>`:''}<td>${esc(line.receivedDate||line.received_date||'')}</td><td>${esc(line.containerType||'')}</td><td>${esc(v187QrPackText(line))}</td><td>${esc(line.supplier||'')}</td><td>${fmt(line.systemQty)} ${esc(line.unit||'')}</td><td class="write"></td><td class="write"></td></tr>`),
       index+1,chunks.length)).join('');
   }).join('');
 });
