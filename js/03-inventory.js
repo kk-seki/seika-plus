@@ -2659,8 +2659,10 @@ seikaLayer("v1113DeleteWasteHistoryRow","03-inventory:",async function(id){
    clearTimeout(v1208Timer);
    v1208Timer=setTimeout(()=>{try{fn()}catch(e){}},220);
  }
- const v1208SupplierBase=typeof qrFillSupplierDatalist==="function"?qrFillSupplierDatalist:null;
- const v1208CoopBase=typeof qrUpdateCooperativeSuggestions==="function"?qrUpdateCooperativeSuggestions:null;
+ /* c230：入口（qrFillSupplierDatalist など）そのものを取ると、自分の層をまた呼んで候補がいつまでも出なかった。
+    この層を足す前の関数（一つ下の層）を取る。 */
+ const v1208SupplierBase=typeof qrFillSupplierDatalist==="function"?seikaLayerCurrent("qrFillSupplierDatalist"):null;
+ const v1208CoopBase=typeof qrUpdateCooperativeSuggestions==="function"?seikaLayerCurrent("qrUpdateCooperativeSuggestions"):null;
  if(v1208SupplierBase){
    seikaLayer("qrFillSupplierDatalist","03-inventory:",function(){ if(v1208Composing)return; return v1208Later(v1208SupplierBase); });
    
