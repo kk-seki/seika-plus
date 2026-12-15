@@ -47,7 +47,9 @@ class C230Tests(unittest.TestCase):
         p.wait_for_function("()=>document.querySelectorAll('#qrCooperativeSuggestions [data-qr-coop]').length>0", timeout=3000)
         self.assertEqual(sorted(p.evaluate("()=>[...document.querySelectorAll('#qrCooperativeSuggestions [data-qr-coop]')].map(b=>b.dataset.qrCoop)")), ["JAほこた", "JA水戸"])
         # 候補を押すと入る
-        p.locator("#qrCooperativeSuggestions button", has_text="JAほこた").click()
+        # c232から画面に出るのは読み方つきの候補（#c232Sug_qrCooperativeName）。そちらを押して入る
+        p.wait_for_selector("#c232Sug_qrCooperativeName [data-c232-name='JAほこた']", timeout=3000)
+        p.locator("#c232Sug_qrCooperativeName [data-c232-name='JAほこた']").click()
         self.assertEqual(p.input_value("#qrCooperativeName"), "JAほこた")
         # 日本語入力（変換中）が終わったときにも候補が出る
         p.fill("#qrSupplier", "")

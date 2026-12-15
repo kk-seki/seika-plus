@@ -200,9 +200,10 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrCreatePage')")
-        self.assertEqual(len(ids), 9)
+        self.assertEqual(len(ids), 10)   # c232で写真読み取りのボタンを足す層が1つ増えた
         self.assertEqual(ids[0], "02-core:v1111QrCreatePageCore")
-        self.assertEqual(ids[-1], "07-c56-qr-storage:c56CreateBase")
+        self.assertEqual(ids[-2], "07-c56-qr-storage:c56CreateBase")
+        self.assertEqual(ids[-1], "48-c232-label-read:c232CreateBase")
         page.evaluate("()=>qrCreatePage()")
         page.wait_for_selector('#qrItemName')
         for sel in ('#qrReceivedDate', '#qrPurchaseStaff', '#qrContainerType', '#qrQty', '#qrSupplier', '#qrOrigin'):

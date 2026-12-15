@@ -2,6 +2,7 @@
 // ・アプリから呼ぶ。ログイン中の人の権限で動く（データは ai_data_v1199c165 を、その人のログインのまま読む。書き込みはしない）。
 // ・使えるのは 管理者・青果社員・仕入れ担当・営業。
 // ・action：summary（毎日のまとめ）／ask（聞けば答える）／photo（写真で品質評価の候補）／parse_assist（帳票の読めなかった行の候補）
+// ・c232：label（箱・伝票の写真から仕入先・単協名・産地・品目を読む）／readings（仕入先・単協名の読み方を入れる）。管理者・青果社員が使える（AI_ALLOWED_ROLES に関係なく）。
 // ・APIキーはシークレット ANTHROPIC_API_KEY。月の上限（ドル）は AI_MONTHLY_LIMIT_USD（なければ 80）。使った量は ai_usage_v1199c165 に残す。
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -67,12 +68,15 @@ Deno.serve(async (req) => {
   if (!me || !me.active) return json(403, { ok: false, message: 'このアカウントは使えません' })
   // c166：しばらくは管理者だけ。広げるときはシークレット AI_ALLOWED_ROLES（例：admin,worker,buyer,sales）
   const allowed = new Set((Deno.env.get('AI_ALLOWED_ROLES') ?? 'admin').split(',').map((x) => x.trim()).filter((x) => ROLES.has(x)))
-  if (!ROLES.has(me.role) || !allowed.has(me.role)) return json(403, { ok: false, message: 'AIは今は管理者だけが使えます' })
 
   let body: Record<string, any>
   try { body = await req.json() } catch { return json(400, { ok: false, message: '送られた内容を読めません' }) }
   const action = clean(body.action, 32)
-  if (!['summary', 'ask', 'photo', 'parse_assist'].includes(action)) return json(400, { ok: false, message: '知らない操作です' })
+  if (!['summary', 'ask', 'photo', 'parse_assist', 'label', 'readings'].includes(action)) return json(400, { ok: false, message: '知らない操作です' })
+  // c232：入庫の読み取り・読み方は、入庫をする管理者・青果社員が使う（ほかのAIの機能の公開範囲とは別）
+  const entryTool = action === 'label' || action === 'readings'
+  if (entryTool) { if (!['admin', 'worker'].includes(me.role)) return json(403, { ok: false, message: '読み取りは管理者・青果社員だけです' }) }
+  else if (!ROLES.has(me.role) || !allowed.has(me.role)) return json(403, { ok: false, message: 'AIは今は管理者だけが使えます' })
   if (action === 'parse_assist' && me.role !== 'admin') return json(403, { ok: false, message: '帳票の読み取りの補助は管理者だけです' })
   if (action === 'photo' && !['admin', 'worker'].includes(me.role)) return json(403, { ok: false, message: '品質評価は管理者・青果社員だけです' })
 
@@ -193,6 +197,65 @@ Deno.serve(async (req) => {
       const issues = (Array.isArray(out.issues) ? out.issues : []).filter((x: string) => ISSUES.includes(x))
       await log(true, item)
       return json(200, { ok: true, grade, issues: grade === 'good' ? [] : issues, memo: clean(out.memo, 200), confidence: ['high', 'medium', 'low'].includes(out.confidence) ? out.confidence : 'medium' })
+    }
+
+    // c232 label：箱・伝票の写真から、仕入先・単協名・産地・品目を読む。登録済みの名前に近いものがあれば、その名前も返す（決めるのは人）
+    if (action === 'label') {
+      const image = String(body.image ?? '').replace(/^data:image\/\w+;base64,/, '')
+      if (!image || image.length > 1_400_000) return json(400, { ok: false, message: '写真を読み込めませんでした（大きすぎるか、空です）' })
+      const { data: names } = await admin.from('qr_party_names_v1280').select('kind,name').eq('status', 'active').limit(2000)
+      const sup = (names ?? []).filter((r: any) => r.kind === 'supplier').map((r: any) => String(r.name)).slice(0, 600)
+      const coop = (names ?? []).filter((r: any) => r.kind === 'cooperative').map((r: any) => String(r.name)).slice(0, 600)
+      const r = await claude(apiKey, {
+        max_tokens: 1200,
+        system: `あなたは青果センターの入庫を手伝います。写真は野菜の箱・ラベル・伝票・送り状です。そこに書いてある文字から、次の4つを読み取ります。
+・supplier：仕入先（市場・卸・農園・会社など、荷を送ってきた所）
+・cooperative：単協名（JA○○、○○農協、出荷組合、生産者団体など）
+・origin：産地（都道府県や地名。例：茨城県産、北海道）
+・item：品目（例：キャベツ、人参）
+答えは JSON だけ：{"supplier":{"text":"","reading":"","match":""},"cooperative":{"text":"","reading":"","match":""},"origin":{"text":"","reading":""},"item":{"text":"","reading":""},"note":""}
+・text：写真に書いてあるとおりの文字（漢字のまま）。読めない・書いていないときは ""。推測で作らない。
+・reading：text の読み方をひらがなで（例：とみたのうえん）。JA は「じぇいえー」。
+・match：下の「登録済み」の中に、同じもの・同じ所を指すと思われる名前があれば、その名前を一字も変えずに書く。なければ ""。
+・note：写真がぼやけている・字が切れているなど、気をつけることがあれば短く日本語で。
+登録済みの仕入先：${sup.join('、') || 'なし'}
+登録済みの単協名：${coop.join('、') || 'なし'}`,
+        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: 'この写真から読み取ってください。' }] }],
+      }, usage)
+      const out = firstJson(textOf(r))
+      const part = (v: any, list: string[] | null) => {
+        const text = clean(v?.text, 60), reading = clean(v?.reading, 80), m = clean(v?.match, 60)
+        return list ? { text, reading, match: list.includes(m) ? m : '' } : { text, reading }
+      }
+      const result = { supplier: part(out.supplier, sup), cooperative: part(out.cooperative, coop), origin: part(out.origin, null), item: part(out.item, null), note: clean(out.note, 120) }
+      await log(true, [result.supplier.text, result.cooperative.text].filter(Boolean).join(' / '))
+      return json(200, { ok: true, ...result })
+    }
+
+    // c232 readings：仕入先・単協名で読み方が空のものに、ひらがなの読み方を入れる（1回に100件まで）
+    if (action === 'readings') {
+      const { data: rows } = await admin.from('qr_party_names_v1280').select('kind,norm,name').eq('status', 'active').eq('reading', '').limit(100)
+      const list = (rows ?? []) as { kind: string; norm: string; name: string }[]
+      if (!list.length) return json(200, { ok: true, filled: 0 })
+      const r = await claude(apiKey, {
+        max_tokens: 4000,
+        system: `青果の仕入先・単協名（会社・農園・JAなど）の読み方を、ひらがなで答えます。
+答えは JSON だけ：{"readings":["…", …]}（入力と同じ順・同じ数）。
+・会社の種類（株式会社・(株)・有限会社など）は読みに入れない。JA は「じぇいえー」。アルファベットの名前はカタカナ読みをひらがなで。
+・どうしても分からないものは ""。`,
+        messages: [{ role: 'user', content: list.map((x, i) => `${i + 1}. ${x.name}`).join('\n') }],
+      }, usage)
+      const out = firstJson(textOf(r))
+      const got = Array.isArray(out.readings) ? out.readings : []
+      let filled = 0
+      for (let i = 0; i < list.length; i++) {
+        const reading = clean(got[i], 80).replace(/[ァ-ヶ]/g, (c: string) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+        if (!reading || !/^[ぁ-ゖー\s・]+$/.test(reading)) continue
+        const { error } = await admin.from('qr_party_names_v1280').update({ reading, reading_by: 'ai' }).eq('kind', list[i].kind).eq('norm', list[i].norm).eq('reading', '')
+        if (!error) filled++
+      }
+      await log(true, `readings ${filled}/${list.length}`)
+      return json(200, { ok: true, filled, asked: list.length })
     }
 
     // parse_assist：積み込み表・産地報告書で、今のルールで読めなかった行の「候補」を出す（決めるのは管理者）
