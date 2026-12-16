@@ -100,7 +100,8 @@ function c217Fill(){
  if(!auto.length)return;
  let output=0;
  for(const o of v1115Trimming.outputs){output+=c217Num(document.getElementById(`trimOutWeight_${o.id}`)?.value)}
- const waste=c217Num(document.getElementById('trimWasteKg')?.value);
+ /* c233：廃棄は手で入れたときだけ足す。自動の廃棄（使用原料−出来高）を足すと、使用原料と廃棄がお互いを大きくしていく */
+ const waste=(typeof window.c64WasteTouched!=='function'||window.c64WasteTouched())?c217Num(document.getElementById('trimWasteKg')?.value):0;
  let manual=0;
  for(const l of v1115Trimming.lots)if(!l.c217Auto)manual+=c217Num(document.getElementById(`trimLotAmount_${l.id}`)?.value);
  const total=Math.max(0,output+waste-manual),sum=auto.reduce((s,l)=>s+l.c217Share,0)||1;
@@ -119,7 +120,7 @@ document.addEventListener('input',e=>{
  const id=String(e.target&&e.target.id||'');
  if(id.startsWith('trimLotAmount_')){
   const line=v1115Trimming.lots.find(l=>`trimLotAmount_${l.id}`===id);
-  if(line&&line.c217Auto){line.c217Auto=false;setTimeout(c217Fill,0)}
+  if(line){line.c217Auto=false;setTimeout(c217Fill,0)}   // c233：手で入れている間は毎回、残りの自動のロットを合わせ直す
   return;
  }
  if(/^trimOutWeight_/.test(id)||id==='trimWasteKg')setTimeout(c217Fill,0);
