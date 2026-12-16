@@ -92,8 +92,11 @@ if(typeof c64EditBase==='function'){
    const day=typeof v196TrimWorkDate!=='undefined'?v196TrimWorkDate:'';
    const rows=await callRpc('get_trimming_jobs',{p_from:day||null,p_to:day||null});
    const row=(Array.isArray(rows)?rows:[]).find(x=>String((x.job||x).id)===String(jobId));
-   const kg=row&&(row.job||row).waste_weight_kg;
-   c64Waste=kg===null||kg===undefined?{kg:'',touched:false}:{kg:String(Number(kg)),touched:true};
+   const job=row&&(row.job||row),kg=job&&job.waste_weight_kg;
+   /* c233：前の廃棄が「使用原料−出来高」と同じなら自動のまま（使用原料・出来高を直すと廃棄も合わせて変わる）。手で違う数を入れていたときだけ固定する */
+   const autoKg=job?Math.max(0,Number(job.input_weight_kg||0)-Number(job.output_weight_kg||0)):0;
+   const typed=kg!==null&&kg!==undefined&&Math.abs(Number(kg)-autoKg)>0.01;
+   c64Waste=typed?{kg:String(Number(kg)),touched:true}:{kg:'',touched:false};
    const el=document.getElementById('trimWasteKg');if(el)el.value=c64Waste.touched?c64Waste.kg:c64DefaultWaste();
   }catch(e){console.warn('[v1.199-c64 修正読込]',e)}
   return r;
@@ -169,4 +172,5 @@ document.addEventListener('input',e=>{const m=String(e.target&&e.target.id||'').
 window.c64OutputOptionsHtml=c64OutputOptionsHtml;window.c68ResetCands=()=>{c68Cands=null};
 Object.assign(window,{c64PickLot,c64PickLotSel,c64RefreshList,c64PickOutputSel,v1640LotListHtml:c64LotListHtml});
 window.v1640LotListHtml=c64LotListHtml;
+window.c64WasteTouched=()=>!!c64Waste.touched;
 })();
