@@ -771,6 +771,7 @@ function hqSheetTotal(l){return Number(l.status==="入荷待ち"?l.planned_qty:l
 async function hqSheetFromToast(key){hqCloseToast();hqSheetBackKey="";return hqSheetPage(key)}
 async function hqSheetPage(key,msg=""){
  key=String(key||"");if(currentScreen==="hqLotPage")hqSheetBackKey=key;
+ if(typeof window.c234Reset==="function")window.c234Reset("hq");
  setScreen("hqSheetPage",[key,msg]);if(!hqCanPrint())return home();
  pageShell("貼り紙の印刷","",`<div class="notice">読み込んでいます…</div>`);
  let l;try{await hqLoadLimits();l=(await hqLots(`select=*&qr_key=eq.${encodeURIComponent(key)}&limit=1`))[0]}catch(e){return pageShell("貼り紙の印刷","エラー",`<div class="err">${esc(hqErr(e))}</div>`)}
@@ -841,7 +842,13 @@ function hqSheetPlan(){
  const pages=[];qtys.forEach((q,i)=>{for(let c=0;c<copies;c++)pages.push({label:`パレット ${i+1} / ${qtys.length}`,qty:`${hqQty(q)} ケース`})});
  return{ok:true,pages,meta:{mode:"pallet",each:hqNum(document.getElementById("hqSEach")?.value)||null,palletQtys:qtys,copies},msg:`<span style="color:#166534;font-weight:800">合計一致</span>　${qtys.length}パレット × ${copies}枚 ＝ ${pages.length}枚 を印刷します。`};
 }
-function hqSheetCheck(){const r=hqSheetPlan(),w=document.getElementById("hqSWarn"),b=document.getElementById("hqSBtn");if(w)w.innerHTML=r.msg||"";if(b)b.disabled=!r.ok}
+function hqSheetCheck(){const r=hqSheetPlan(),w=document.getElementById("hqSWarn"),b=document.getElementById("hqSBtn");
+ /* c234：2枚以上のときは「印刷するページ」を選べる（詰まったとき、出したいページだけ出す） */
+ const n=r.ok?r.pages.length:0;let pick=document.getElementById("hqSPick");
+ if(!pick&&w){pick=document.createElement("div");pick.id="hqSPick";w.parentNode.insertBefore(pick,w)}
+ if(pick)pick.innerHTML=n>1&&typeof window.c234Html==="function"?window.c234Html("hq",n):"";
+ const picked=n>1&&typeof window.c234Picked==="function"?window.c234Picked("hq",n).length:n;
+ if(w)w.innerHTML=r.msg||"";if(b)b.disabled=!r.ok||!picked}
 async function hqPackSave(key){
  const l=hqSheetLot;if(!l||String(l.qr_key)!==String(key)||!l.source_movement_id)return;
  if(!has(["admin","worker"]))return alert("入数を直せるのは、石岡の管理者・青果社員です。");
@@ -857,7 +864,9 @@ async function hqSheetPrint(key){
   if(d&&d!==l.planned_date&&l.status==="入荷待ち"){await hqRpc("hq_set_planned_date_v1400",{p_lot_id:l.id,p_date:d});lot.planned_date=d}
   if(plan.measured){const ans=await hqRpc("hq_set_measured_v1420",{p_lot_id:l.id,p_total_kg:plan.measured.total,p_count:plan.measured.count});lot={...lot,planned_qty:Math.round(plan.measured.total*10)/10,planned_count:plan.measured.count,unit_weight_kg:ans?.per??lot.unit_weight_kg,measured_total_kg:plan.measured.total,measured_count:plan.measured.count}}
   await hqRpc("hq_save_sheet_v1400",{p_lot_id:l.id,p_meta:plan.meta});lot.sheet_meta=plan.meta;hqSheetLot=lot;
-  await hqMakePdf(lot,plan.pages);
+  const pages=typeof window.c234Filter==="function"?window.c234Filter("hq",plan.pages):plan.pages;   // c234：選んだページだけ
+  if(!pages.length)return alert("印刷するページを選んでください");
+  await hqMakePdf(lot,pages);
  }catch(e){alert(hqErr(e))}
 }
 async function hqCancelOut(movementId,key){
