@@ -36,13 +36,13 @@ class C193Tests(unittest.TestCase):
 
     EXPECT = ["v186-認証とclerk", "v192-出庫履歴の予備", "v199-認証の再試行", "v1209-書き込み後にキャッシュを捨てる", "v1210-書き込み後に記憶を捨てる",
               "v1215-書き込み後に選択を捨てる", "hq-本社への出庫の知らせ", "c52-規格別のまとめ出庫", "c64-日報の廃棄", "c86-大型容器の総重量",
-              "c50-本社便の情報", "v1310-規格別ロット", "v1240-履歴は変わった分だけ"]
+              "c50-本社便の情報", "v1310-規格別ロット", "v1240-履歴は変わった分だけ", "c236-廃棄報告書"]
 
     def test_layers_in_load_order(self):
         page = self.open_app("admin")
         ids = page.evaluate("()=>seikaRpcLayerIds()")
         self.assertEqual(sorted(ids), sorted(self.EXPECT))
-        self.assertEqual(len(ids), 13)
+        self.assertEqual(len(ids), 14)   # c236 で1つ追加
         # 読み込み順（index.html の順）と同じ：前の版の上書きの順番
         self.assertEqual(ids[0], "v186-認証とclerk")
         self.assertLess(ids.index("v192-出庫履歴の予備"), ids.index("v1240-履歴は変わった分だけ"))
@@ -99,9 +99,10 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('home')")
-        self.assertEqual(len(ids), 15)  # c222 で1つ追加
+        self.assertEqual(len(ids), 16)  # c222・c236 で1つずつ追加
         self.assertEqual(ids[0], "02-core:v195HomeCore")
-        self.assertEqual(ids[-1], "45-c222-storage-check:c222HomeBase")
+        self.assertEqual(ids[-2], "45-c222-storage-check:c222HomeBase")
+        self.assertEqual(ids[-1], "50-c236-waste-report:c236HomeBase")
         self.assertTrue(page.evaluate("()=>typeof seikaBase_home==='function'&&window.home===home"))
         page.evaluate("()=>home()")
         page.wait_for_timeout(500)
