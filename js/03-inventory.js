@@ -1525,7 +1525,7 @@ async function v193MakeReport(){
 
 
 /* ===== v1.194 納品先マスタ・認証区分 ===== */
-const V194_INTERNAL_DESTS=["本社","埼玉","深谷","社外","荻沼","石岡冷凍","現場作業","その他","廃棄","返品"];
+const V194_INTERNAL_DESTS=["本社","埼玉","深谷","社外","荻沼","石岡冷凍","現場作業","その他","返品"];   // c235：「廃棄」を除く
 const V194_DEST_PRESET_VERSION=3;
 const V194_EXTERNAL_SEED=[
  ["美野里D・デリカシェフ",[
@@ -1590,7 +1590,8 @@ function v194EnsureDestinations(){
   v194MigrateDestinations();
   return db.v194Destinations;
 }
-function v194OutboundNames(){return v194EnsureDestinations().filter(r=>r.active&&r.outbound).map(r=>r.name)}
+/* c235：「廃棄」は出庫先に出さない。出庫先を「廃棄」にすると廃棄一覧・廃棄金額に入らなかったため。廃棄はロットの「廃棄」で入れる */
+function v194OutboundNames(){return v194EnsureDestinations().filter(r=>r.active&&r.outbound&&String(r.name||"").trim()!=="廃棄").map(r=>r.name)}
 function v194SyncOutDestinations(){
   const names=v194OutboundNames();
   if(!names.length)return;
