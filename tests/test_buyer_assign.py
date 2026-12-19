@@ -111,7 +111,9 @@ class BuyerAssignTests(unittest.TestCase):
         page.evaluate("()=>c110Handover()")
         got = page.evaluate("()=>['じゃが芋','ジャガイモ','男爵','男爵じゃが芋','メークイン','とうや','インカのめざめ','北海黄金','キタアカリ','さやか','シャドークイーン','玉葱','玉ねぎ'].map(n=>[n,(v1144AutoPurchaseStaffForItemName(n)||{}).legacy_user_id])")
         for name, staff in got:
-            self.assertEqual(staff, "araki", name)
+            # c236：じゃがいも類は担当者を決めない（品種によって違うため、平田さんが判断）。玉葱は引き継がれる
+            potato = name not in ("玉葱", "玉ねぎ")
+            self.assertEqual(staff, None if potato else "araki", name)
 
     def test_handover_to_same_person_or_missing_choice_changes_nothing(self):
         page = self.open_app("admin")
