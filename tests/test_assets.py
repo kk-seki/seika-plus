@@ -76,6 +76,7 @@ SCRIPT_LOAD_ORDER = [
     "./js/50-c236-waste-report.js",
     "./js/51-c237-capacity.js",
     "./js/52-c238-container-kind.js",
+    "./js/53-c239-quality-print.js",
     "./js/33-c152-perf.js",
 ]
 
@@ -195,7 +196,7 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(nodes.inline, [])
         self.assertTrue(css and js)
         self.assertEqual(len([path for path in css if path.startswith("./css/")]), 12)
-        self.assertEqual(len([path for path in js if path.startswith("./js/")]), 52)
+        self.assertEqual(len([path for path in js if path.startswith("./js/")]), 53)
         for attrs in [*nodes.links, *nodes.scripts]:
             self.assertNotIn("async", attrs)
             self.assertNotIn("defer", attrs)
@@ -214,8 +215,8 @@ class AssetTests(unittest.TestCase):
     def test_service_worker_caches_every_external_asset(self):
         css, js = self.app_assets()
         new_assets = [path for path in [*css, *js] if path.startswith(("./css/", "./js/"))]
-        self.assertEqual(len(new_assets), 64)
-        self.assertEqual(len(set(new_assets)), 64)
+        self.assertEqual(len(new_assets), 65)
+        self.assertEqual(len(set(new_assets)), 65)
         shell = set(self.shell)
         self.assertTrue(set(new_assets).issubset(shell), sorted(set(new_assets) - shell))
         for path in [*css, *js]:
