@@ -30,8 +30,29 @@ function c238ReadKind(idPrefix,loose=false){
   return v||(loose?"":null);
 }
 
+/* c241：網コンテナ・鉄コンテナの見分け方（写真）。荷姿の選択の下に、いつも出す（押すと開く） */
+const C241_GUIDE=[
+  {img:"./img/container-ami-1.jpg",name:"網コンテナ",text:"細い針金の網。四すみの柱も細い（折りたためる）"},
+  {img:"./img/container-ami-2.jpg",name:"網コンテナ",text:"細い針金の網。キャベツなど"},
+  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ",text:"太い鉄の枠（灰色）の中に、細かい網が入っている。重い"}
+];
+function c241GuideHtml(){
+  return `<details id="c241Guide" class="c241Guide" style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">網コンテナ・鉄コンテナの見分け方（写真）</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
+    ${C241_GUIDE.map(g=>`<figure style="margin:0;border:2px solid ${g.name==="鉄コンテナ"?"#64748b":"#94a3b8"};border-radius:10px;overflow:hidden;background:#fff">
+      <img src="${g.img}" alt="${esc(g.name)}の写真" loading="lazy" style="display:block;width:100%;height:auto">
+      <figcaption style="padding:6px"><b>${esc(g.name)}</b><div class="small">${esc(g.text)}</div></figcaption></figure>`).join("")}
+    </div><div class="small" style="margin-top:6px">パレテーナの写真は、まだありません。迷ったときは、まわりの人に聞いてください。</div></details>`;
+}
+function c241InjectGuide(){
+  const sel=document.getElementById("qrContainerType");
+  if(!sel||document.getElementById("c241Guide"))return;
+  sel.insertAdjacentHTML("afterend",c241GuideHtml());
+}
+
 /* QR入庫の画面：容器の種類 */
 function c238InjectForm(){
+  c241InjectGuide();
   const type=document.getElementById("qrContainerType")?.value||"",box=document.getElementById("qrContainerFields");
   document.getElementById("c238KindBox")?.remove();
   if(!box||!C238_KINDS[type])return;
@@ -169,5 +190,5 @@ function c238InjectQrHome(tries=0){
 const c238QrHomeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","52-c238-container-kind:c238QrHomeBase",async function(...a){const r=await c238QrHomeBase.apply(this,a);setTimeout(()=>c238InjectQrHome(),0);return r});
 
-Object.assign(window,{C238_KINDS,c238WithKind,c238KindChanged,c238Page,c238Apply,c238EditKind,c238SaveEdit,c240TypeChanged,c240SaveInline,c240EditorHtml,c238InjectForm});
+Object.assign(window,{C238_KINDS,c241InjectGuide,c238WithKind,c238KindChanged,c238Page,c238Apply,c238EditKind,c238SaveEdit,c240TypeChanged,c240SaveInline,c240EditorHtml,c238InjectForm});
 })();

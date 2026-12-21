@@ -73,6 +73,19 @@ class C238Tests(_c.C193Tests):
         self.assertIn("（ニチノウ）", html); self.assertIn("容器を直す", html)
 
 
+    def test_guide_photos(self):
+        """c241：荷姿の選択の下に、網コンテナ・鉄コンテナの見分け方（写真）がいつも出る"""
+        page = self.app()
+        page.evaluate("()=>qrCreatePage()"); page.wait_for_selector("#c241Guide", timeout=5000)
+        page.locator("#c241Guide summary").click()
+        imgs = page.evaluate("()=>[...document.querySelectorAll('#c241Guide img')].map(i=>[i.getAttribute('src'),i.complete&&i.naturalWidth>0])")
+        self.assertEqual([i[0] for i in imgs], ["./img/container-ami-1.jpg", "./img/container-ami-2.jpg", "./img/container-tetsu.jpg"])
+        page.wait_for_function("()=>[...document.querySelectorAll('#c241Guide img')].every(i=>i.complete&&i.naturalWidth>0)", timeout=5000)
+        self.assertIn("鉄コンテナ", page.inner_text("#c241Guide"))
+        page.evaluate(FILL, "鉄コンテナ")
+        self.assertEqual(page.locator("#c241Guide").count(), 1)     # 何度選び直しても1つだけ
+
+
 for _n in [n for n in vars(_c.C193Tests) if n.startswith("test_")]:
     setattr(C238Tests, _n, None)
 
