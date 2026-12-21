@@ -20,7 +20,7 @@ class C238Tests(_c.C193Tests):
             if(n==='list_container_stock_v1200c238')return {ok:true,stock:[{container_type:'網コンテナ',kind:'青紫せき',qty:12,lots:3},{container_type:'網コンテナ',kind:'未設定',qty:5,lots:2}],
               out:[{container_type:'網コンテナ',kind:'青紫せき',destination:'本社',qty:5},{container_type:'網コンテナ',kind:'青紫せき',destination:'藤田農園',qty:3}],
               unset:[{qr_key:'U1',lot_no:'L-U1',item_name:'トヨシロ',container_type:'鉄コンテナ',qty:2,received_date:'2026-11-20',supplier:'藤田農園'}]};
-            if(n==='set_qr_container_kind_v1200c238')return {ok:true};
+            if(n==='set_qr_container_v1200c240')return {ok:true,changed:true};
             return []}}""")
         return page
 
@@ -57,19 +57,20 @@ class C238Tests(_c.C193Tests):
     def test_stock_page_and_set_unset(self):
         page = self.app()
         page.evaluate("()=>c238Page()")
-        page.wait_for_function("()=>document.body.innerText.includes('容器の種類が未設定の在庫')")
+        page.wait_for_function("()=>document.body.innerText.includes('在庫のロット')")
         body = page.inner_text("#app")
-        for s in ["網コンテナ", "石岡にある 計 17基", "青紫せき", "12基", "本社 5基", "藤田農園 3基", "計 8基", "未設定", "トヨシロ"]:
+        for s in ["網コンテナ", "石岡にある 計 17基", "青紫せき", "12基", "本社 5基", "藤田農園 3基", "計 8基", "種類 未設定", "トヨシロ"]:
             self.assertIn(s, body)
-        page.select_option("#c238K_U1", "ニチノウ")
+        # c240 から：未設定のロットは開いた状態で、荷姿と種類をいっしょに入れる
+        page.select_option("#c240_U1K", "ニチノウ")
         page.locator("button", has_text="保存").first.click()
-        page.wait_for_function("()=>document.body.innerText.includes('容器の種類を「ニチノウ」にしました')")
-        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_kind_v1200c238')[1]"), {"p_qr_key": "U1", "p_kind": "ニチノウ"})
+        page.wait_for_function("()=>document.body.innerText.includes('鉄コンテナ（ニチノウ）にしました')")
+        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_v1200c240')[1]"), {"p_qr_key": "U1", "p_container_type": "鉄コンテナ", "p_kind": "ニチノウ"})
 
     def test_label_and_card_show_kind(self):
         page = self.app()
         html = page.evaluate("""()=>seikaBase_qrLotCard?seikaBase_qrLotCard({qr_key:'Q',lot_no:'L',item_name:'トヨシロ',container_type:'鉄コンテナ',container_kind:'ニチノウ',unit:'基',current_qty:2,received_qty:2,status:'在庫あり',received_date:'2026-12-01'}):qrLotCard({qr_key:'Q',lot_no:'L',item_name:'トヨシロ',container_type:'鉄コンテナ',container_kind:'ニチノウ',unit:'基',current_qty:2,received_qty:2,status:'在庫あり',received_date:'2026-12-01'})""")
-        self.assertIn("（ニチノウ）", html); self.assertIn("種類を直す", html)
+        self.assertIn("（ニチノウ）", html); self.assertIn("容器を直す", html)
 
 
 for _n in [n for n in vars(_c.C193Tests) if n.startswith("test_")]:
