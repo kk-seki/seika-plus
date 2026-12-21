@@ -30,19 +30,19 @@ function c238ReadKind(idPrefix,loose=false){
   return v||(loose?"":null);
 }
 
-/* c241：網コンテナ・鉄コンテナの見分け方（写真）。荷姿の選択の下に、いつも出す（押すと開く） */
+/* c241：パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）。荷姿の選択の下に、いつも出す（押すと開く） */
 const C241_GUIDE=[
-  {img:"./img/container-ami-1.jpg",name:"網コンテナ",text:"細い針金の網。四すみの柱も細い（折りたためる）"},
-  {img:"./img/container-ami-2.jpg",name:"網コンテナ",text:"細い針金の網。キャベツなど"},
-  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ",text:"太い鉄の枠（灰色）の中に、細かい網が入っている。重い"}
+  {img:"./img/container-paletena.jpg",name:"パレテーナ",text:"針金の網の内側に、黒い六角の網が張ってある"},
+  {img:"./img/container-ami.jpg",name:"網コンテナ",text:"針金の網だけ（内側に黒い網はない）"},
+  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ",text:"太い鉄の枠（灰色）の中に、細かい網が入っている"}
 ];
 function c241GuideHtml(){
-  return `<details id="c241Guide" class="c241Guide" style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">網コンテナ・鉄コンテナの見分け方（写真）</summary>
+  return `<details id="c241Guide" class="c241Guide" style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）</summary>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
-    ${C241_GUIDE.map(g=>`<figure style="margin:0;border:2px solid ${g.name==="鉄コンテナ"?"#64748b":"#94a3b8"};border-radius:10px;overflow:hidden;background:#fff">
+    ${C241_GUIDE.map(g=>`<figure style="margin:0;border:2px solid #94a3b8;border-radius:10px;overflow:hidden;background:#fff">
       <img src="${g.img}" alt="${esc(g.name)}の写真" loading="lazy" style="display:block;width:100%;height:auto">
       <figcaption style="padding:6px"><b>${esc(g.name)}</b><div class="small">${esc(g.text)}</div></figcaption></figure>`).join("")}
-    </div><div class="small" style="margin-top:6px">パレテーナの写真は、まだありません。迷ったときは、まわりの人に聞いてください。</div></details>`;
+    </div><div class="small" style="margin-top:6px">迷ったときは、まわりの人に聞いてください。</div></details>`;
 }
 function c241InjectGuide(){
   const sel=document.getElementById("qrContainerType");
