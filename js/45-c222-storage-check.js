@@ -221,8 +221,13 @@ async function c222Print(){
 let c222HomeGen=0;
 async function c222HomeRow(){
   if(!c222CanUse()||currentScreen!=="home")return;
-  const g=++c222HomeGen;await c222Load();
+  const g=++c222HomeGen;
+  if(C222.at&&!C222.err)c222HomeRowDraw();  /* c243：前に読んだ分をすぐ出す */
+  await c222Load();
   if(g!==c222HomeGen||currentScreen!=="home"||C222.err)return;
+  c222HomeRowDraw();
+}
+function c222HomeRowDraw(){
   const c=c222Counts(),n=c.todo+c.pending;
   document.getElementById("c222HomeRow")?.remove();
   if(!n)return;
@@ -233,7 +238,7 @@ async function c222HomeRow(){
   else document.querySelector(".homePrimary")?.insertAdjacentHTML("beforebegin",`<section class="card">${html}</section>`);
 }
 const c222HomeBase=seikaLayerCurrent("home");
-seikaLayer("home","45-c222-storage-check:c222HomeBase",function(...a){const r=c222HomeBase.apply(this,a);setTimeout(()=>c222HomeRow(),0);return r});
+seikaLayer("home","45-c222-storage-check:c222HomeBase",function(...a){const r=c222HomeBase.apply(this,a);c222HomeRow();return r});
 
 /* ===== QR在庫管理ホームに入口 ===== */
 function c222InjectQrHome(tries=0){
@@ -244,7 +249,7 @@ function c222InjectQrHome(tries=0){
   box.insertAdjacentHTML("beforeend",`<button id="c222QrBtn" type="button" class="btn orange" ${seikaEventAttrs("click","c222Page",[""])}>保管期限チェック（週1回）</button>`);
 }
 const c222QrHomeBase=seikaLayerCurrent("qrHome");
-seikaLayer("qrHome","45-c222-storage-check:c222QrHomeBase",async function(...a){const r=await c222QrHomeBase.apply(this,a);setTimeout(()=>c222InjectQrHome(),0);return r});
+seikaLayer("qrHome","45-c222-storage-check:c222QrHomeBase",async function(...a){const r=await c222QrHomeBase.apply(this,a);c222InjectQrHome();return r});
 
 /* ===== ロットの表示：延長中・保留中 ===== */
 function c222LotNote(l){

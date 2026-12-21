@@ -4917,10 +4917,12 @@ seikaLayer("v1143LoadQualityTask","03-inventory:",async function(generation){
       document.getElementById("v1143TodayTaskEmpty")?.remove();
       const mine=rows.filter(r=>r.can_acknowledge).length;
       const label=db.role==="buyer"?"未確認の低評価（担当分）":"未確認の低評価";
-      box.innerHTML=v1143TaskRow(label,rows.length,"qualityList","品質評価一覧を開く")+(db.role==="admin"&&mine?`<div class="small" style="margin-top:4px">うち担当未設定で管理者の確認が必要：${mine}件</div>`:"");
+      const html=v1143TaskRow(label,rows.length,"qualityList","品質評価一覧を開く")+(db.role==="admin"&&mine?`<div class="small" style="margin-top:4px">うち担当未設定で管理者の確認が必要：${mine}件</div>`:"");
+      /* c243：前回と同じなら描き直さない（画面が動かないように） */
+      const tmp=document.createElement("div");tmp.innerHTML=html;if(box.innerHTML!==tmp.innerHTML)box.innerHTML=html;
       return;
     }
-    box.innerHTML="";if(!taskRows.querySelector("[data-v1143-task-action]"))taskRows.innerHTML=`<div id="v1143TodayTaskEmpty" class="small">${esc(v1143TaskText("現在、対応が必要な項目はありません"))}</div>`;
+    if(box.innerHTML)box.innerHTML="";if(!taskRows.querySelector("[data-v1143-task-action],.v1143TaskRow")&&!document.getElementById("v1143TodayTaskEmpty"))taskRows.innerHTML=`<div id="v1143TodayTaskEmpty" class="small">${esc(v1143TaskText("現在、対応が必要な項目はありません"))}</div>`;
   }catch(e){
     const box=render();if(!box)return;
     box.innerHTML=`<div class="small err">品質評価情報を取得できません：${esc(typeof v161ErrorText==="function"?v161ErrorText(e):(e?.message||e))}</div><button class="btn blue" style="width:100%;margin-top:10px" data-seika-click-action="v1143RetryQualityTask" data-seika-click-args="%5B%5D">品質評価を再読み込み</button>`;

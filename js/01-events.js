@@ -35,6 +35,45 @@ function seikaRunDelegated(eventName,event){
   return fn(...args);
 }
 SEIKA_DELEGATED_EVENTS.forEach(eventName=>document.addEventListener(eventName,event=>seikaRunDelegated(eventName,event),eventName==="blur"));
+/* c243：押し間違いを防ぐ。押したボタンが、直前（0.4秒以内）に現れた・上の表示が増減して位置が動いた場合は、その1回の押しを無視する。
+   画面が後から少しずつ出てきてボタンがずれ、別のボタンを押してしまうことがあったため（平田さん 2026-12-22）。 */
+(function(){
+  const recent=[];
+  window.SEIKA_TAP_GUARD_MS=400;
+  function moved(rec,el){
+    for(const n of rec.added){if(n===el||n.contains(el)||(n.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))return true}
+    if(rec.removed){const nx=rec.next,t=rec.target;
+      if(nx&&nx.isConnected){if(nx===el||nx.contains(el)||(nx.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))return true}
+      else if(t&&t.isConnected&&t!==el&&!t.contains(el)&&(t.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))return true}
+    return false;
+  }
+  function start(){
+    new MutationObserver(list=>{
+      const now=performance.now();
+      for(const m of list){
+        const added=[...m.addedNodes].filter(n=>n.nodeType===1),removed=[...m.removedNodes].some(n=>n.nodeType===1);
+        if(!added.length&&!removed)continue;
+        if(m.target&&m.target.closest&&m.target.closest("#syncInfo,.toast,[data-c243-free]"))continue;
+        recent.push({at:now,added,removed,next:m.nextSibling,target:m.target});
+      }
+      while(recent.length&&now-recent[0].at>1000)recent.shift();
+      if(recent.length>400)recent.splice(0,recent.length-400);
+    }).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.body)start();else document.addEventListener("DOMContentLoaded",start);
+  window.seikaTapMoved=function(el){
+    const ms=Number(window.SEIKA_TAP_GUARD_MS)||0;if(!ms||!el)return false;
+    const now=performance.now();
+    for(let i=recent.length-1;i>=0;i--){const r=recent[i];if(now-r.at>ms)break;if(moved(r,el))return true}
+    return false;
+  };
+  window.addEventListener("click",e=>{
+    if(!e.isTrusted)return;
+    const el=e.target&&e.target.closest&&e.target.closest('button,a,label,input[type=checkbox],input[type=radio],[data-seika-click-action]');
+    if(!el||!seikaTapMoved(el))return;
+    e.preventDefault();e.stopImmediatePropagation();
+  },true);
+})();
 function seikaReload(){location.reload()}
 function seikaLoginOnEnter(event){if(event?.key==="Enter")doLogin()}
 function seikaCloseLoginFeature(){document.getElementById("loginFeatureModal")?.remove();document.getElementById("loginUser")?.focus()}

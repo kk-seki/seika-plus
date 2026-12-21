@@ -57,7 +57,7 @@ class CameraRetryTests(unittest.TestCase):
         page.goto(self.url, wait_until="load")
         page.wait_for_function("()=>typeof qrCameraPage==='function' && typeof Html5Qrcode==='function'")
         page.wait_for_timeout(500)
-        page.evaluate("role=>{db.role=role;db.user='テスト';window.alert=()=>{}}", role)
+        page.evaluate("role=>{db.role=role;db.user='テスト';window.alert=()=>{};window.SEIKA_TAP_GUARD_MS=0}", role)  # c243
         return page
 
     def open_lot_camera(self, page):
