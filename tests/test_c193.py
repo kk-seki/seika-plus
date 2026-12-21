@@ -36,13 +36,13 @@ class C193Tests(unittest.TestCase):
 
     EXPECT = ["v186-認証とclerk", "v192-出庫履歴の予備", "v199-認証の再試行", "v1209-書き込み後にキャッシュを捨てる", "v1210-書き込み後に記憶を捨てる",
               "v1215-書き込み後に選択を捨てる", "hq-本社への出庫の知らせ", "c52-規格別のまとめ出庫", "c64-日報の廃棄", "c86-大型容器の総重量",
-              "c50-本社便の情報", "v1310-規格別ロット", "v1240-履歴は変わった分だけ", "c236-廃棄報告書"]
+              "c50-本社便の情報", "v1310-規格別ロット", "v1240-履歴は変わった分だけ", "c236-廃棄報告書", "c238-容器の種類"]
 
     def test_layers_in_load_order(self):
         page = self.open_app("admin")
         ids = page.evaluate("()=>seikaRpcLayerIds()")
         self.assertEqual(sorted(ids), sorted(self.EXPECT))
-        self.assertEqual(len(ids), 14)   # c236 で1つ追加
+        self.assertEqual(len(ids), 15)   # c236・c238 で1つずつ追加
         # 読み込み順（index.html の順）と同じ：前の版の上書きの順番
         self.assertEqual(ids[0], "v186-認証とclerk")
         self.assertLess(ids.index("v192-出庫履歴の予備"), ids.index("v1240-履歴は変わった分だけ"))
@@ -82,9 +82,10 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrHome')")
-        self.assertEqual(len(ids), 22)  # c222 で1つ追加
+        self.assertEqual(len(ids), 23)  # c222・c238 で1つずつ追加
         self.assertEqual(ids[0], "02-core:v199QrHomeCore")
-        self.assertEqual(ids[-1], "45-c222-storage-check:c222QrHomeBase")
+        self.assertEqual(ids[-2], "45-c222-storage-check:c222QrHomeBase")
+        self.assertEqual(ids[-1], "52-c238-container-kind:c238QrHomeBase")
         self.assertTrue(page.evaluate("()=>typeof seikaBase_qrHome==='function'&&window.qrHome===qrHome"))
         page.evaluate("()=>qrHome()")
         page.wait_for_timeout(500)
@@ -177,10 +178,11 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrSaveLot')")
-        self.assertEqual(len(ids), 11)
+        self.assertEqual(len(ids), 12)   # c238 で1つ追加（容器の種類の確認）
         self.assertEqual(ids[0], "02-core:v161QrSaveLotCore")
-        self.assertEqual(ids[-2], "03-inventory:v1310SaveLotBase")
-        self.assertEqual(ids[-1], "27-c130-party-gap:c130WrapSave")
+        self.assertEqual(ids[-3], "03-inventory:v1310SaveLotBase")
+        self.assertEqual(ids[-2], "27-c130-party-gap:c130WrapSave")
+        self.assertEqual(ids[-1], "52-c238-container-kind:c238SaveBase")
         self.assertTrue(page.evaluate("()=>window.qrSaveLot===qrSaveLot&&typeof seikaBase_qrSaveLot==='function'"))
         page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;__T.qr_lots=[];
           const b=callRpc;callRpc=async(n,a)=>{__log.push(n);if(n==='set_qr_party_name_v1280')return {ok:true};if(n==='create_qr_lot_v185')return {ok:true,lot:{id:'22222222-2222-2222-2222-222222222222',qr_key:'NEWQ',lot_no:'L-NEW',item_name:'キャベツ',current_qty:10,unit:'ケース',status:'在庫あり'}};return b(n,a)}}""")
