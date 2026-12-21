@@ -30,8 +30,29 @@ function c238ReadKind(idPrefix,loose=false){
   return v||(loose?"":null);
 }
 
+/* c241：パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）。荷姿の選択の下に、いつも出す（押すと開く） */
+const C241_GUIDE=[
+  {img:"./img/container-ami.jpg",name:"網コンテナ（小）",text:"3つの中でいちばん小さい。銀色の金網のかご"},
+  {img:"./img/container-paletena.jpg",name:"パレテーナ（中）",text:"網コンテナを大きくしたもの。網コンテナより背が高い・横に長い"},
+  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ（大）",text:"いちばん大きい。金網のかごではなく、太い鉄の枠でできている。重くて、がっしりしている"}
+];
+function c241GuideHtml(){
+  return `<details id="c241Guide" class="c241Guide" style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
+    ${C241_GUIDE.map(g=>`<figure style="margin:0;border:2px solid #94a3b8;border-radius:10px;overflow:hidden;background:#fff">
+      <img src="${g.img}" alt="${esc(g.name)}の写真" loading="lazy" style="display:block;width:100%;height:auto">
+      <figcaption style="padding:6px"><b>${esc(g.name)}</b>${g.text?`<div class="small">${esc(g.text)}</div>`:""}</figcaption></figure>`).join("")}
+    </div><div class="small" style="margin-top:6px;padding:6px;background:#fef9c3;border-radius:8px"><b>大きさ：網コンテナ ＜ パレテーナ ＜ 鉄コンテナ</b><br>同じ名前でも種類があり、形が少しちがいます。<b style="color:#b91c1c">黒いネットはどれにも付いていることがあるので、ネットでは見分けない。</b><br>わからない時は、入力する前に聞いてください。</div></details>`;
+}
+function c241InjectGuide(){
+  const sel=document.getElementById("qrContainerType");
+  if(!sel||document.getElementById("c241Guide"))return;
+  sel.insertAdjacentHTML("afterend",c241GuideHtml());
+}
+
 /* QR入庫の画面：容器の種類 */
 function c238InjectForm(){
+  c241InjectGuide();
   const type=document.getElementById("qrContainerType")?.value||"",box=document.getElementById("qrContainerFields");
   document.getElementById("c238KindBox")?.remove();
   if(!box||!C238_KINDS[type])return;
@@ -102,35 +123,60 @@ async function c238Page(from="",to="",msg=""){
     return `<div class="card"><div class="itemHead"><b style="font-size:18px">${esc(type)}</b><span class="small">石岡にある 計 ${fmt(st)}基</span></div>
       ${rows?`<table class="table" style="width:100%;margin-top:6px"><thead><tr><th>種類</th><th style="text-align:right">石岡にある（中身入り）</th><th>この期間の出庫先</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="small">在庫も出庫もありません</div>'}</div>`;
   }).join("");
-  const unsetHtml=unset.length?`<div class="card warn"><b>容器の種類が未設定の在庫（${unset.length}ロット）</b><div class="small">${can?"選んで「保存」を押すと入ります。":"管理者・青果社員が入れられます。"}</div>
-    ${unset.map(u=>`<div style="padding:8px 0;border-top:1px solid #e2e8f0"><div><b>${esc(u.item_name||"")}</b> <span class="small">${esc(u.container_type)}・${fmt(Number(u.qty)||0)}基・入荷 ${esc(md(u.received_date))}・${esc(u.supplier||"")}</span></div>
-      <div class="small">ロット：${esc(u.lot_no||"")}</div>
-      ${can?`<div class="row" style="gap:6px;align-items:flex-start;margin-top:4px"><div style="flex:1">${c238KindSelectHtml(u.container_type,"c238K_"+u.qr_key,"")}</div><button type="button" class="btn blue" style="width:auto;margin:0" ${seikaEventAttrs("click","c238SetKind",[u.qr_key,from,to])}>保存</button></div>`:""}</div>`).join("")}</div>`:"";
+  /* c240：在庫のロットごとに、荷姿（網・鉄・パレテーナの間）と容器の種類を直せる。種類が未設定のロットを上に */
+  const lots=(d.lots&&d.lots.length?d.lots:unset.map(u=>({...u,kind:null}))).slice().sort((a,b)=>(a.kind?1:0)-(b.kind?1:0));
+  const lotRow=u=>`<div class="c240Lot" style="padding:8px 0;border-top:1px solid #e2e8f0">
+      <div class="itemHead"><div><b>${esc(u.item_name||"")}</b> <span class="small">${esc(u.container_type)}・${u.kind?esc(u.kind):'<b style="color:#c2410c">種類 未設定</b>'}</span>
+        <div class="small">${fmt(Number(u.qty)||0)}基・入荷 ${esc(md(u.received_date))}・${esc(u.supplier||"")}・ロット：${esc(u.lot_no||"")}</div></div></div>
+      ${can?`<details${u.kind?"":" open"}><summary class="small" style="cursor:pointer;color:#1d4ed8;font-weight:800">${u.kind?"荷姿・種類を直す":"種類を入れる（荷姿も直せます）"}</summary>
+        ${c240EditorHtml("c240_"+u.qr_key,u.container_type,u.kind||"")}
+        <button type="button" class="btn blue" style="width:100%;margin-top:6px" ${seikaEventAttrs("click","c240SaveInline",[u.qr_key,from,to])}>保存</button></details>`:""}</div>`;
+  const unsetCount=lots.filter(u=>!u.kind).length;
+  const unsetHtml=lots.length?`<div class="card ${unsetCount?"warn":""}"><b>在庫のロット（${lots.length}ロット${unsetCount?`・種類 未設定 ${unsetCount}`:""}）</b>
+    <div class="small">${can?"荷姿（網コンテナ・鉄コンテナ・パレテーナ）や容器の種類を間違えたときは、ここで直せます。ロット情報にも反映されます。":"管理者・青果社員が直せます。"}</div>
+    ${lots.map(lotRow).join("")}</div>`:"";
   pageShell("容器の在庫",`網コンテナ・鉄コンテナ・パレテーナ（中身が入っているもの）。出庫先は ${md(from)}〜${md(to)} に出した数`,`${typeof okHtml==="function"?okHtml(msg):""}<div class="card">${nav}</div>${sec}${unsetHtml}`);
 }
 function c238Apply(){const f=document.getElementById("c238From")?.value,t=document.getElementById("c238To")?.value;if(!f||!t)return alert("期間を入れてください");return c238Page(f<=t?f:t,f<=t?t:f,"")}
-async function c238SetKind(qrKey,from,to){
-  const id="c238K_"+qrKey,sel=document.getElementById(id)?.value||"";
-  if(!sel)return alert("容器の種類を選んでください");
-  const kind=c238ReadKind(id);if(!kind)return alert("「その他」のときは、容器の種類を記入してください");
-  try{const a=await callRpc("set_qr_container_kind_v1200c238",{p_qr_key:qrKey,p_kind:kind});if(!a||a.ok===false)throw new Error(a?.message||"保存できませんでした")}
-  catch(e){return alert(`保存できませんでした。\n${e&&e.message||e}`)}
-  return c238Page(from,to,`容器の種類を「${kind}」にしました`);
+/* c240：荷姿（網・鉄・パレテーナの間）と容器の種類を、いっしょに直す */
+function c240EditorHtml(prefix,type,kind){
+  return `<div style="margin-top:6px"><label class="label">荷姿</label>
+    <select id="${prefix}T" class="input" ${seikaEventAttrs("change","c240TypeChanged",[prefix])}>${C238_TYPES.map(t=>`<option value="${esc(t)}"${t===type?" selected":""}>${esc(t)}</option>`).join("")}</select>
+    <label class="label" style="margin-top:6px">容器の種類</label><div id="${prefix}KBox">${c238KindSelectHtml(type,prefix+"K",kind)}</div></div>`;
 }
-/* ロットから直す（ロットの表示の「容器の種類を直す」） */
+function c240TypeChanged(prefix){
+  const t=document.getElementById(prefix+"T")?.value||"",box=document.getElementById(prefix+"KBox");
+  if(box)box.innerHTML=c238KindSelectHtml(t,prefix+"K","");
+}
+function c240Read(prefix){
+  const type=document.getElementById(prefix+"T")?.value||"";
+  if(!document.getElementById(prefix+"K")?.value){alert("容器の種類を選んでください");return null}
+  const kind=c238ReadKind(prefix+"K");if(!kind){alert("「その他」のときは、容器の種類を記入してください");return null}
+  return {type,kind};
+}
+async function c240Save(qrKey,v){
+  const a=await callRpc("set_qr_container_v1200c240",{p_qr_key:qrKey,p_container_type:v.type,p_kind:v.kind});
+  if(!a||a.ok===false)throw new Error(a?.message||"保存できませんでした");
+  return a;
+}
+async function c240SaveInline(qrKey,from,to){
+  const v=c240Read("c240_"+qrKey);if(!v)return;
+  try{const a=await c240Save(qrKey,v);return c238Page(from,to,a.changed?`${v.type}（${v.kind}）にしました`:"変わったところはありません")}
+  catch(e){alert(`保存できませんでした。\n${e&&e.message||e}`)}
+}
+/* ロットの表示の「容器を直す」 */
 async function c238EditKind(qrKey,type,cur=""){
   setScreen("c238EditKind",[qrKey,type,cur]);
-  pageShell("容器の種類を直す",esc(type),`<div class="card"><label class="label">容器の種類</label>${c238KindSelectHtml(type,"c238KE",cur)}
+  pageShell("容器を直す","荷姿（網コンテナ・鉄コンテナ・パレテーナ）と容器の種類",`<div class="card">${c240EditorHtml("c240E",type,cur)}
+    <div class="small" style="margin-top:8px">直すと、ロット情報に反映され、「ロット情報訂正」の履歴が残ります。数量は変わりません。</div>
     <button type="button" class="btn blue" style="width:100%;margin-top:10px" ${seikaEventAttrs("click","c238SaveEdit",[qrKey])}>保存</button>
     <button type="button" class="btn btn2" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","goBack",[])}>戻る</button></div>`);
 }
 async function c238SaveEdit(qrKey){
-  const sel=document.getElementById("c238KE")?.value||"";if(!sel)return alert("容器の種類を選んでください");
-  const kind=c238ReadKind("c238KE");if(!kind)return alert("「その他」のときは、容器の種類を記入してください");
-  try{const a=await callRpc("set_qr_container_kind_v1200c238",{p_qr_key:qrKey,p_kind:kind});if(!a||a.ok===false)throw new Error(a?.message||"保存できませんでした")}
+  const v=c240Read("c240E");if(!v)return;
+  try{const a=await c240Save(qrKey,v);alert(a.changed?`${v.type}（${v.kind}）にしました`:"変わったところはありません")}
   catch(e){return alert(`保存できませんでした。\n${e&&e.message||e}`)}
-  alert(`容器の種類を「${kind}」にしました`);
-  if(typeof qrScannedLotActionPage==="function")return qrScannedLotActionPage(qrKey);return home();
+  if(typeof qrLotDetail==="function")return qrLotDetail(qrKey);return home();
 }
 
 /* QR在庫管理ホームに入口 */
@@ -144,5 +190,5 @@ function c238InjectQrHome(tries=0){
 const c238QrHomeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","52-c238-container-kind:c238QrHomeBase",async function(...a){const r=await c238QrHomeBase.apply(this,a);setTimeout(()=>c238InjectQrHome(),0);return r});
 
-Object.assign(window,{C238_KINDS,c238WithKind,c238KindChanged,c238Page,c238Apply,c238SetKind,c238EditKind,c238SaveEdit,c238InjectForm});
+Object.assign(window,{C238_KINDS,c241InjectGuide,c238WithKind,c238KindChanged,c238Page,c238Apply,c238EditKind,c238SaveEdit,c240TypeChanged,c240SaveInline,c240EditorHtml,c238InjectForm});
 })();
