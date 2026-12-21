@@ -32,9 +32,9 @@ function c238ReadKind(idPrefix,loose=false){
 
 /* c241：パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）。荷姿の選択の下に、いつも出す（押すと開く） */
 const C241_GUIDE=[
-  {img:"./img/container-paletena.jpg",name:"パレテーナ",text:""},
-  {img:"./img/container-ami.jpg",name:"網コンテナ",text:""},
-  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ",text:""}
+  {img:"./img/container-ami.jpg",name:"網コンテナ（小）",text:"3つの中でいちばん小さい。銀色の金網のかご"},
+  {img:"./img/container-paletena.jpg",name:"パレテーナ（中）",text:"網コンテナを大きくしたもの。網コンテナより背が高い・横に長い"},
+  {img:"./img/container-tetsu.jpg",name:"鉄コンテナ（大）",text:"いちばん大きい。金網のかごではなく、太い鉄の枠でできている。重くて、がっしりしている"}
 ];
 function c241GuideHtml(){
   return `<details id="c241Guide" class="c241Guide" style="margin-top:8px"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">パレテーナ・網コンテナ・鉄コンテナの見分け方（写真）</summary>
@@ -42,7 +42,7 @@ function c241GuideHtml(){
     ${C241_GUIDE.map(g=>`<figure style="margin:0;border:2px solid #94a3b8;border-radius:10px;overflow:hidden;background:#fff">
       <img src="${g.img}" alt="${esc(g.name)}の写真" loading="lazy" style="display:block;width:100%;height:auto">
       <figcaption style="padding:6px"><b>${esc(g.name)}</b>${g.text?`<div class="small">${esc(g.text)}</div>`:""}</figcaption></figure>`).join("")}
-    </div><div class="small" style="margin-top:6px">迷ったときは、まわりの人に聞いてください。</div></details>`;
+    </div><div class="small" style="margin-top:6px;padding:6px;background:#fef9c3;border-radius:8px"><b>大きさ：網コンテナ ＜ パレテーナ ＜ 鉄コンテナ</b><br>同じ名前でも種類があり、形が少しちがいます。<b style="color:#b91c1c">黒いネットはどれにも付いていることがあるので、ネットでは見分けない。</b><br>わからない時は、入力する前に聞いてください。</div></details>`;
 }
 function c241InjectGuide(){
   const sel=document.getElementById("qrContainerType");
