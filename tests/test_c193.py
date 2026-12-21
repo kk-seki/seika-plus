@@ -99,10 +99,11 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('home')")
-        self.assertEqual(len(ids), 16)  # c222・c236 で1つずつ追加
+        self.assertEqual(len(ids), 17)  # c222・c236・c237 で1つずつ追加
         self.assertEqual(ids[0], "02-core:v195HomeCore")
-        self.assertEqual(ids[-2], "45-c222-storage-check:c222HomeBase")
-        self.assertEqual(ids[-1], "50-c236-waste-report:c236HomeBase")
+        self.assertEqual(ids[-3], "45-c222-storage-check:c222HomeBase")
+        self.assertEqual(ids[-2], "50-c236-waste-report:c236HomeBase")
+        self.assertEqual(ids[-1], "51-c237-capacity:c237HomeBase")
         self.assertTrue(page.evaluate("()=>typeof seikaBase_home==='function'&&window.home===home"))
         page.evaluate("()=>home()")
         page.wait_for_timeout(500)
