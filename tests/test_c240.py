@@ -12,7 +12,7 @@ class C240Tests(_c.C193Tests):
         page.evaluate("""()=>{window.__log=[];window.__alerts=[];window.alert=m=>__alerts.push(String(m));window.confirm=()=>true;
           callRpc=async(n,a)=>{__log.push([n,a]);
             if(n==='list_container_stock_v1200c238')return {ok:true,stock:[],out:[],unset:[],lots:""" + LOTS + """};
-            if(n==='set_qr_container_v1200c240')return {ok:true,changed:true};
+            if(n==='set_qr_container_v1200c242')return {ok:true,changed:true};
             return []}}""")
         return page
 
@@ -27,12 +27,12 @@ class C240Tests(_c.C193Tests):
         page.select_option("#c240_B1T", "鉄コンテナ")
         self.assertEqual(page.evaluate("()=>[...document.querySelectorAll('#c240_B1K option')].map(o=>o.textContent).slice(1,-1)"), ["せき", "ニチノウ", "ASIR", "丸米", "JAようてい", "JAめまんべつ"])
         page.locator(".c240Lot >> nth=0").locator("button", has_text="保存").click()
-        self.assertIn("容器の種類を選んでください", page.evaluate("()=>__alerts.join('|')"))
+        self.assertIn("鉄コンテナの「容器の種類」を選んでください", page.evaluate("()=>__alerts.join('|')"))
         page.select_option("#c240_B1K", "ニチノウ")
         page.locator(".c240Lot >> nth=0").locator("button", has_text="保存").click()
         page.wait_for_function("()=>document.body.innerText.includes('鉄コンテナ（ニチノウ）にしました')")
-        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_v1200c240')[1]"),
-                         {"p_qr_key": "B1", "p_container_type": "鉄コンテナ", "p_kind": "ニチノウ"})
+        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_v1200c242')[1]"),
+                         {"p_qr_key": "B1", "p_container_type": "鉄コンテナ", "p_kinds": [{"kind": "ニチノウ", "qty": 1}]})
 
     def test_fix_from_lot(self):
         page = self.app()
@@ -44,8 +44,8 @@ class C240Tests(_c.C193Tests):
         page.locator("button", has_text="保存").click()
         page.wait_for_function("()=>__alerts.length>0")
         self.assertEqual(page.evaluate("()=>__alerts[0]"), "パレテーナ（東海）にしました")
-        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_v1200c240')[1]"),
-                         {"p_qr_key": "A1", "p_container_type": "パレテーナ", "p_kind": "東海"})
+        self.assertEqual(page.evaluate("()=>__log.find(c=>c[0]==='set_qr_container_v1200c242')[1]"),
+                         {"p_qr_key": "A1", "p_container_type": "パレテーナ", "p_kinds": [{"kind": "東海", "qty": 1}]})
 
     def test_buyer_cannot_fix(self):
         page = self.app("buyer")

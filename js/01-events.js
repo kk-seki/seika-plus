@@ -42,7 +42,7 @@ function seikaStopLotCameraAndReturn(kind){return qrStopActiveCamera("lot").fina
 function seikaStopCountCameraAndReturn(id){return qrStopActiveCamera("count").finally(()=>inventoryCountPage(id))}
 function seikaBase_qrFitPosterText(root){
   root.querySelectorAll(".posterValue").forEach(el=>{
-    const wrap=el.classList.contains("item")||el.classList.contains("supplier");
+    const wrap=el.classList.contains("item")||el.classList.contains("supplier")||(el.classList.contains("container")&&el.textContent.length>14);
     if(!wrap){el.style.whiteSpace="nowrap";el.style.overflowWrap="normal";el.style.lineHeight="1.12"}
     let size=parseFloat(getComputedStyle(el).fontSize)||50;
     const over=()=>wrap?el.scrollHeight>el.clientHeight+size*0.35:el.scrollWidth>el.clientWidth+1;

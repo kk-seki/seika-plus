@@ -155,9 +155,9 @@ class C193Tests(unittest.TestCase):
         import re
         page = self.open_app("worker")
         ids = page.evaluate("()=>seikaLayerIds('qrSaveLotMovement')")
-        self.assertEqual(len(ids), 15)  # c222・c225 で1つずつ追加
+        self.assertEqual(len(ids), 16)  # c222・c225・c242 で1つずつ追加
         self.assertEqual(ids[0], "02-core:v161QrSaveLotMovementCore")
-        self.assertEqual(ids[-1], "46-c225-sai-runs:c225SaveBase")
+        self.assertEqual(ids[-1], "52-c238-container-kind:c242MoveBase")
         self.assertEqual(ids.count("02-core:reset:v136QrSaveLotMovementCore"), 2)
         page.evaluate("""()=>{window.__log=[];window.alert=()=>{};window.confirm=()=>true;
           __T.qr_lots=[{id:'11111111-1111-1111-1111-111111111111',qr_key:'QK1',lot_no:'L1',item_name:'キャベツ',supplier:'冨田農園',container_type:'ダンボール',unit:'ケース',pack_weight:'10kg',received_qty:20,current_qty:20,status:'在庫あり',active:true,storage_location:'第3冷蔵庫',received_date:ymdKey(new Date())}];
