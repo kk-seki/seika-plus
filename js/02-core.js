@@ -628,7 +628,7 @@ return!!s&&s.min!==null&&s.min!==""&&s.min!==undefined&&s.max!==null&&s.max!==""
 }function judge(total,s){if(!hasOptimalStockSetting(s))return"unset";if(total<Number(s.min))return"shortage";if(total>Number(s.max))return"excess"
 ;return"normal"}function label(st){return st==="shortage"?"不足":st==="excess"?"過多":st==="normal"?"適正":"未設定"}function canEdit(){
 return db.role==="admin"||db.role==="worker"}function canWasteInput(){return db.role==="admin"||db.role==="worker"||db.role==="clerk"}
-function canWasteEdit(){return canWasteInput()}function canWastePriceInput(){return db.role==="admin"||db.role==="sales"||db.role==="clerk"}
+function canWasteEdit(){return canWasteInput()}function canWastePriceInput(){return db.role==="admin"||db.role==="sales"||db.role==="clerk"||db.role==="worker"}/* c244：青果社員も単価を直せる */
 function canWasteExport(){return db.role==="admin"||db.role==="worker"||db.role==="sales"||db.role==="clerk"}function canAdmin(){
 return db.role==="admin"}function canBuyerView(){return db.role==="admin"||db.role==="buyer"}function canWorkerReport(){
 return db.role==="admin"||db.role==="worker"}function canSetSettings(){return db.role==="admin"||db.role==="worker"||db.role==="buyer"}
@@ -836,7 +836,7 @@ const input=document.getElementById("wastePrice_"+id),r=(db.wasteRecords||[]).fi
 ;const price=wastePriceValue(input.value),valid=Number.isFinite(price)&&price>=0;input.style.borderColor=valid?"":"#dc2626"
 ;if(valid&&yen(price)!==yen(Number(r.unitPrice||0)))wastePriceDrafts[id]=input.value;else delete wastePriceDrafts[id]
 ;const amount=document.getElementById("wasteAmount_"+id);if(amount)amount.textContent=valid&&price>0?money(Number(r.qty||0)*price)+"円":"-"
-;refreshWastePriceDraftUi()}function applyWastePriceToSameItemSupplier(id){if(!canWastePriceInput())return alert("単価入力は営業・事務員・管理者のみです")
+;refreshWastePriceDraftUi()}function applyWastePriceToSameItemSupplier(id){if(!canWastePriceInput())return alert("単価入力は管理者・青果社員・営業・事務員のみです")
 ;const source=(db.wasteRecords||[]).find(r=>r.id===id),input=document.getElementById("wastePrice_"+id);if(!source||!input)return alert("廃棄記録が見つかりません")
 ;const supplier=String(source.supplier||"").trim();if(!supplier)return alert("仕入先が未入力の明細には一括反映できません");const price=wastePriceValue(input.value)
 ;if(!Number.isFinite(price)||price<0)return alert("単価は0以上で入力してください")
@@ -3217,7 +3217,7 @@ const role=db?.role;if(role!=="sales"&&role!=="clerk")return v1112LoadHistoryTab
 const wasteRecords=await fetchHistoryTable(HISTORY_TABLES.wasteRecords)
 ;db.wasteRecords=mergeHistoryById(db.wasteRecords,wasteRecords).sort((a,b)=>new Date(a.date||a.createdAt||0)-new Date(b.date||b.createdAt||0))
 ;historyTablesReady=true;v188PersistDb()}catch(e){historyTablesReady=false;console.warn("waste history table fallback",e)}})
-;saveWasteUnitPricesBulk=async function(){if(wastePriceBulkSaving)return;if(!canWastePriceInput())return alert("単価入力は営業・事務員・管理者のみです")
+;saveWasteUnitPricesBulk=async function(){if(wastePriceBulkSaving)return;if(!canWastePriceInput())return alert("単価入力は管理者・青果社員・営業・事務員のみです")
 ;const entries=wastePriceDraftEntries();if(!entries.length)return alert("変更された単価はありません");for(const entry of entries){
 const price=wastePriceValue(entry.raw);if(!Number.isFinite(price)||price<0){document.getElementById("wastePrice_"+entry.id)?.focus()
 ;return alert(`${entry.record.itemName}の単価は0以上で入力してください`)}}if(!confirm(`変更した単価 ${entries.length}件をまとめてクラウドへ保存しますか？`))return;wastePriceBulkSaving=true
@@ -6143,6 +6143,25 @@ function v1162QrPriceActionHtml(row){
   if(row?.source!=='qr'||!canWastePriceInput())return '';
   return `<div style="display:grid;gap:6px"><button class="btn btn2" style="padding:7px 9px" ${seikaEventAttrs('click','v1162RecalculateQrWastePrice',[row.sourceId])}>自動再計算</button><button class="btn blue" style="padding:7px 9px" ${seikaEventAttrs('click','v1162EditQrWastePrice',[row.sourceId,row.itemName,row.weight])}>単価を修正</button><span class="small">数量・QR履歴は変更しません</span></div>`;
 }
+/* c244：トリミング廃棄（製造日報の廃棄）の単価を手で入れる。日報の原料ロットの単価として保存する（SQL 106） */
+function c244TrimPriceButtonHtml(row){
+  return `<button class="btn blue" style="display:block;width:100%;margin-top:6px;padding:7px 9px" ${seikaEventAttrs('click','c244EditTrimWastePrice',[String(row.sourceId),row.itemName||'',row.weight??'',row.lotNo||''])}>単価を修正</button><span class="small">日報の原料コストも一緒に直ります</span>`;
+}
+async function c244EditTrimWastePrice(lotRowId,itemName,weight,lotNo){
+  if(!canWastePriceInput())return alert('単価入力は管理者・青果社員・営業・事務員のみです');
+  const raw=prompt(`${itemName||'トリミング廃棄'}の単価（円/kg）を入力してください。\nロット：${lotNo||'-'}\n廃棄重量：${weight===''?'-':weight}kg\n\nこのロットを使った日報の原料コストも一緒に直ります。`,'');
+  if(raw===null)return;const price=wastePriceValue(raw);
+  if(!Number.isFinite(price)||price<=0)return alert('単価は0より大きい数字で入力してください');
+  const reason=prompt('修正理由を入力してください。','仕入価格表確認による単価修正');if(reason===null)return;
+  if(!String(reason).trim())return alert('修正理由を入力してください');
+  if(!confirm(`${itemName||'トリミング廃棄'}（${lotNo||'-'}）\n${money(price)}円/kgへ修正しますか？\n\n仕入れ価格表にその週の価格が入ったときは、価格表の単価になります。`))return;
+  try{
+    const ans=await callRpc('set_trimming_lot_price_v1200c244',{p_lot_row_id:lotRowId,p_price:price,p_reason:String(reason).trim()});
+    if(!ans?.ok)throw new Error(ans?.message||'単価を修正できませんでした');
+    try{if(typeof c236Load==='function')c236Load(true)}catch(e){}
+    await wasteListPage(`トリミング廃棄の単価を${money(price)}円/kgへ修正しました。`);
+  }catch(e){const raw=String(e?.message||e);alert(/PGRST202|set_trimming_lot_price_v1200c244/.test(raw)?'単価の保存先がまだ準備されていません（SQL 106 の実行が必要です）。':raw)}
+}
 async function v1162RecalculateQrWastePrice(movementId,silent=false){
   try{
     const ans=await callRpc('recalculate_qr_waste_price_v1162',{p_movement_id:movementId,p_manual_unit_price:null,p_reason:'仕入価格表から再計算'});
@@ -6152,7 +6171,7 @@ async function v1162RecalculateQrWastePrice(movementId,silent=false){
   }catch(error){if(!silent)alert(`QR廃棄単価を反映できませんでした。\n${v161ErrorText(error)}`);return{ok:false,error};}
 }
 async function v1162EditQrWastePrice(movementId,itemName,weight){
-  if(!canWastePriceInput())return alert('単価入力は営業・事務員・管理者のみです');
+  if(!canWastePriceInput())return alert('単価入力は管理者・青果社員・営業・事務員のみです');
   const raw=prompt(`${itemName||'QR廃棄'}の単価（円/kg）を入力してください。\n廃棄重量：${weight??'未確定'}kg\n\n数量・QR履歴は変更しません。`,'');
   if(raw===null)return;const price=wastePriceValue(raw);
   if(!Number.isFinite(price)||price<=0)return alert('単価は0より大きい数字で入力してください');
@@ -6163,7 +6182,7 @@ async function v1162EditQrWastePrice(movementId,itemName,weight){
   try{const ans=await callRpc('recalculate_qr_waste_price_v1162',{p_movement_id:movementId,p_manual_unit_price:price,p_reason:request.reason});if(!ans?.ok)throw new Error(ans?.message||'単価を修正できませんでした');v1163RemoveWastePriceQueue(movementId);await wasteListPage(`QR廃棄単価を${money(price)}円/kgへ修正しました。`);}catch(error){v1163QueueWastePrice(request,error);alert(`QR廃棄単価を保存できなかったため端末に保持しました。\n${v161ErrorText(error)}\n\n04 SQL適用後、画面上部の「廃棄単価を再送」を押してください。`);}
 }
 async function seikaBase_v1162AutoApplyVisibleWastePrices(){
-  if(!canWastePriceInput())return alert('単価反映は営業・事務員・管理者のみです');
+  if(!canWastePriceInput())return alert('単価反映は管理者・青果社員・営業・事務員のみです');
   const month=document.getElementById('wasteExportMonth')?.value||v1113ReadWasteView().month,range=monthRangeFromMonthValue(month);
   await v1144LoadUnifiedWaste(range.start,range.end);const rows=wasteRowsForPeriod(range.start,range.end),targets=rows.filter(r=>r.source!=='trim'&&!(Number(r.unitPrice)>0)&&!(r.amount>0));
   if(!targets.length)return alert('表示月に未計算の廃棄はありません。');
@@ -6182,7 +6201,7 @@ async function seikaBase_v1162AutoApplyVisibleWastePrices(){
 const v1162WasteBulkBarCore=seikaLayerCurrent("wastePriceBulkBarHtml");
 seikaLayer("wastePriceBulkBarHtml","02-core:v1162WasteBulkBarCore",function(){const base=v1162WasteBulkBarCore();if(!canWastePriceInput())return base;return `<div class="card notice"><b>仕入価格表から自動反映</b><div class="small">表示月の未計算だけを対象にします。契約・市場価格に該当しない場合は同一品目平均を使用します。</div><button class="btn blue" style="width:100%;margin-top:9px" data-seika-click-action="v1162AutoApplyVisibleWastePrices" data-seika-click-args="%5B%5D">表示月の未計算単価を自動反映</button></div>${base}`;});
 const v1162WasteListHtmlCore=seikaLayerCurrent("wasteListHtml");
-seikaLayer("wasteListHtml","02-core:v1162WasteListHtmlCore",function(rows){const html=v1162WasteListHtmlCore(rows);if(!rows?.some(r=>r.source==='qr'))return html;const box=document.createElement('div');box.innerHTML=html;const bodyRows=[...box.querySelectorAll('tbody tr')];rows.forEach((row,index)=>{if(row.source!=='qr')return;const cell=bodyRows[index]?.lastElementChild;if(cell)cell.innerHTML=(v1162QrPriceActionHtml(row)||'<span class="small">QR履歴<br>価格修正権限なし</span>')+(canQrOperate()&&row.operationId?`<button class="btn orange" style="display:block;width:100%;margin-top:6px;padding:6px 10px" ${seikaEventAttrs('click','v1233CancelQrWasteFromList',[String(row.operationId),String(row.qr_key||'')])}>廃棄を取消</button>`:'');});return box.innerHTML;});
+seikaLayer("wasteListHtml","02-core:v1162WasteListHtmlCore",function(rows){const html=v1162WasteListHtmlCore(rows);if(!rows?.some(r=>r.source==='qr'||r.source==='trim'))return html;const box=document.createElement('div');box.innerHTML=html;const bodyRows=[...box.querySelectorAll('tbody tr')];rows.forEach((row,index)=>{if(row.source==='trim'){const cell=bodyRows[index]?.lastElementChild;if(cell&&canWastePriceInput()&&row.sourceId)cell.insertAdjacentHTML('beforeend',c244TrimPriceButtonHtml(row));return}if(row.source!=='qr')return;const cell=bodyRows[index]?.lastElementChild;if(cell)cell.innerHTML=(v1162QrPriceActionHtml(row)||'<span class="small">QR履歴<br>価格修正権限なし</span>')+(canQrOperate()&&row.operationId?`<button class="btn orange" style="display:block;width:100%;margin-top:6px;padding:6px 10px" ${seikaEventAttrs('click','v1233CancelQrWasteFromList',[String(row.operationId),String(row.qr_key||'')])}>廃棄を取消</button>`:'');});return box.innerHTML;});
 const V1163_WASTE_PRICE_QUEUE_KEY=STORE+'_pending_qr_waste_price_v1163';
 function v1163ReadWastePriceQueue(){try{const rows=JSON.parse(localStorage.getItem(V1163_WASTE_PRICE_QUEUE_KEY)||'[]');return Array.isArray(rows)?rows:[];}catch(e){return[];}}
 function v1163WriteWastePriceQueue(rows){try{localStorage.setItem(V1163_WASTE_PRICE_QUEUE_KEY,JSON.stringify(rows));}catch(e){throw new Error('廃棄単価を端末へ保持できません。端末の保存容量を確認してください。');}v1163UpdateSyncDisplay();}
