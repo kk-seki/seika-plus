@@ -60,7 +60,7 @@ function c236Card(g){
     <div><b>${esc(c236RowQty(r))}</b>　${r.yen!=null?esc(yen(r.yen)):'<span style="color:#b91c1c;font-weight:800">金額未計算</span>'}</div>
     <div class="small">${r.received_date?`入荷 ${esc(md(r.received_date))}・`:""}${esc(r.supplier||"")}${r.origin?`（${esc(r.origin)}）`:""}</div>
     <div class="small">ロット：${esc(r.lot_no||"")}${r.reason?`・理由：${esc(r.reason)}`:""}${r.memo?`・${esc(r.memo)}`:""}</div></div>`).join("");
-  const unp=g.unpriced>0?`<div class="small" style="color:#b91c1c;font-weight:800;margin-top:4px">金額未計算が ${g.unpriced}件あります。廃棄一覧で「自動再計算」を押してください。</div>`:"";
+  const unp=g.unpriced>0?`<div class="small" style="color:#b91c1c;font-weight:800;margin-top:4px">金額未計算が ${g.unpriced}件あります。仕入れ価格表にその週の価格を入れるか、廃棄一覧の「単価を修正」で入れてください。</div>`:"";
   const btns=g.over?`<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
     <button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c236Copy",[key])}>LINE用の文面をコピー</button>
     ${c236CanMark()?(done?`<button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c236Mark",[key,false])}>提出済みを取り消す</button>`
@@ -81,7 +81,7 @@ async function c236Page(msg=""){
   const sec=(t,list,empty)=>`<h3 style="margin:16px 4px 6px">${t}（${list.length}件）</h3>${list.length?list.map(c236Card).join(""):`<div class="card"><div class="small">${empty}</div></div>`}`;
   pageShell("廃棄報告書",`同じ品目・同じ日の廃棄の合計が3万円を超えたら、仕入れ担当者が報告書を出します（${md(C236_FROM)}から）`,`${typeof okHtml==="function"?okHtml(msg):""}
     ${sec(admin?"報告書がまだ（全員分）":"報告書がまだ（自分の担当）",need,"ありません")}
-    ${admin?`${sec("金額未計算の廃棄",unp,"ありません")}${unp.length?`<button type="button" class="btn blue" style="width:100%" ${seikaEventAttrs("click","c236OpenWasteList",[])}>廃棄一覧を開く（自動再計算）</button>`:""}`:""}
+    ${admin?`${sec("金額未計算の廃棄",unp,"ありません")}${unp.length?`<button type="button" class="btn blue" style="width:100%" ${seikaEventAttrs("click","c236OpenWasteList",[])}>廃棄一覧を開く（単価を入れる）</button>`:""}`:""}
     ${sec("提出済み",done,"まだありません")}`);
 }
 function c236Find(key){const [d,...it]=String(key).split("|");const item=it.join("|");return c236Groups().find(g=>g.date===d&&g.item===item)}
