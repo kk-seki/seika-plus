@@ -5282,10 +5282,12 @@ seikaLayer("v1101Purge","02-core:v1144PurgeMonthlyArchiveBase",async function(mo
 /* ===== v1.146 QR在庫適正在庫判定・週次見直し・LINE表示改善 ===== */
 const V1146_VERSION='v1.179';
 let v1146QrStockByItem={},v1146QrStockLoaded=false,v1146HomeGeneration=0;
+/* c243：前回のQR在庫を覚えておき、ホームを最初から同じ数字で出す（あとで描き直して画面が動くのを防ぐ） */
+try{const c=JSON.parse(localStorage.getItem('seika_c243_qrstock')||'null');if(c&&c.v&&typeof c.v==='object')v1146QrStockByItem=c.v}catch(e){}
 window.v1146LoadQrStock=async function(){
   const rows=await v1115LineInventoryRows(),next={};
   rows.forEach(row=>{next[String(row.item.id)]={qrKg:Number(row.qrKg||0),unconvertible:!!row.unconvertible};});
-  v1146QrStockByItem=next;v1146QrStockLoaded=true;return next;
+  v1146QrStockByItem=next;v1146QrStockLoaded=true;try{localStorage.setItem('seika_c243_qrstock',JSON.stringify({at:Date.now(),v:next}))}catch(e){}return next;
 };
 window.v1146CombinedStock=function(item){
   const normalKg=item.active===false?0:yen(latestTotal(item.id)),qr=Number(v1146QrStockByItem[String(item.id)]?.qrKg||0);
@@ -5343,11 +5345,11 @@ window.v1146SaveOptimalReview=function(){
 
 const v1146HomeBase=seikaLayerCurrent("home");
 seikaLayer("home","02-core:v1146HomeBase",function(){
-  const generation=++v1146HomeGeneration;v1146HomeBase();
+  const generation=++v1146HomeGeneration,shown=JSON.stringify(v1146QrStockByItem);v1146HomeBase();
   if(db.role==='buyer'){
     document.querySelectorAll('button[data-seika-click-action="settings"]').forEach(btn=>{if(btn.textContent.includes('適正在庫設定')){btn.removeAttribute('onclick');btn.setAttribute('data-seika-click-action','optimalStockReviewPage');btn.setAttribute('data-seika-click-args','%5B%5D');btn.textContent='週次見直しを開く';}});
   }
-  v1146LoadQrStock().then(()=>{if(generation!==v1146HomeGeneration||currentScreen!=='home')return;v1146HomeBase();if(db.role==='buyer')document.querySelectorAll('button[data-seika-click-action="settings"]').forEach(btn=>{if(btn.textContent.includes('適正在庫設定')){btn.removeAttribute('onclick');btn.setAttribute('data-seika-click-action','optimalStockReviewPage');btn.setAttribute('data-seika-click-args','%5B%5D');btn.textContent='週次見直しを開く';}})}).catch(()=>{});
+  v1146LoadQrStock().then(()=>{if(generation!==v1146HomeGeneration||currentScreen!=='home')return;if(JSON.stringify(v1146QrStockByItem)===shown)return;home();/* c243：上の層（今日の作業の行など）も含めて描き直す */}).catch(()=>{});
 });
 
 const v1146MakeLineCopyTextBase=seikaLayerCurrent("makeLineCopyText");

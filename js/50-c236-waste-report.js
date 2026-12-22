@@ -104,8 +104,13 @@ function c236OpenWasteList(){if(typeof wasteListPage==="function")return wasteLi
 let c236HomeGen=0;
 async function c236HomeRow(){
   if(currentScreen!=="home"||!["admin","buyer"].includes(c236Role()))return;
-  const gen=++c236HomeGen;await c236Load();
+  const gen=++c236HomeGen;
+  if(C236.data)c236HomeRowDraw();  /* c243：前に読んだ分をすぐ出す */
+  await c236Load();
   if(gen!==c236HomeGen||currentScreen!=="home"||C236.err)return;
+  c236HomeRowDraw();
+}
+function c236HomeRowDraw(){
   document.getElementById("c236HomeRow")?.remove();document.getElementById("c236HomeUnp")?.remove();
   const gs=c236Groups(),need=gs.filter(g=>c236Need(g)&&c236Mine(g)),unp=c236Role()==="admin"?gs.filter(g=>g.unpriced>0):[];
   let html="";
@@ -117,7 +122,7 @@ async function c236HomeRow(){
   else document.querySelector(".homePrimary")?.insertAdjacentHTML("beforebegin",`<section class="card">${html}</section>`);
 }
 const c236HomeBase=seikaLayerCurrent("home");
-seikaLayer("home","50-c236-waste-report:c236HomeBase",function(...a){const r=c236HomeBase.apply(this,a);setTimeout(()=>c236HomeRow(),0);return r});
+seikaLayer("home","50-c236-waste-report:c236HomeBase",function(...a){const r=c236HomeBase.apply(this,a);c236HomeRow();return r});
 
 /* ① 廃棄を登録したとき（QR廃棄の金額が決まったあと／日報を保存したあと） */
 async function c236AfterWaste(dateKey){

@@ -77,6 +77,7 @@ class RetryBrowserTests(unittest.IsolatedAsyncioTestCase):
         self.page.on("dialog", lambda dialog: asyncio.ensure_future(dialog.accept()))
         await self.page.goto(self.url)
         await self.page.wait_for_timeout(1200)
+        await self.page.evaluate("()=>{window.SEIKA_TAP_GUARD_MS=0}")  # c243：押し間違い防止は自動クリックでは止める
         await sync_test.prepare(self.page)
         self.server.data = await self.page.evaluate("()=>v188RolePayload(v161Snapshot())")
 

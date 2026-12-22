@@ -30,7 +30,11 @@ async function c237HomeRow(){
   if(currentScreen!=="home")return;
   setTimeout(()=>c237Housekeeping(),1500);
   if(db.role!=="admin")return;
+  if(C237.cap)c237HomeRowDraw(C237.cap);  /* c243：前に読んだ分をすぐ出す */
   const cap=await c237LoadCap();if(!cap||currentScreen!=="home")return;
+  c237HomeRowDraw(cap);
+}
+function c237HomeRowDraw(cap){
   document.getElementById("c237HomeRow")?.remove();
   if(!(Number(cap.percent)>=C237_WARN))return;
   const html=`<div id="c237HomeRow" class="v1143TaskRow" style="background:#fff7ed;border-radius:8px;padding:6px"><div class="small"><b>データ容量 ${esc(String(cap.percent))}%</b>（${esc(mb(cap.bytes))}／上限${esc(mb(cap.limit_bytes))}）。対応を確認してください</div><button type="button" class="btn red" ${seikaEventAttrs("click","c237Page",[""])}>開く</button></div>`;
@@ -39,7 +43,7 @@ async function c237HomeRow(){
   else document.querySelector(".homePrimary")?.insertAdjacentHTML("beforebegin",`<section class="card">${html}</section>`);
 }
 const c237HomeBase=seikaLayerCurrent("home");
-seikaLayer("home","51-c237-capacity:c237HomeBase",function(...a){const r=c237HomeBase.apply(this,a);setTimeout(()=>c237HomeRow(),0);return r});
+seikaLayer("home","51-c237-capacity:c237HomeBase",function(...a){const r=c237HomeBase.apply(this,a);c237HomeRow();return r});
 
 async function c237Page(msg=""){
   if(db.role!=="admin"){alert("データ容量の画面は管理者だけが見られます");return home()}

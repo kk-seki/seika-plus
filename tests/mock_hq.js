@@ -1,4 +1,6 @@
 (role)=>{
+ /* c243：押し間違い防止は、テストの自動クリックでは止める（tests/test_c243.py で確かめる） */
+ window.SEIKA_TAP_GUARD_MS=0;
  const now=Date.now(),iso=m=>new Date(now-m*60000).toISOString(),today=ymdKey(new Date()),yday=ymdKey(new Date(now-864e5));
  const T={
   hq_settings_v1500:[{key:'stage2_stock',value:false}],

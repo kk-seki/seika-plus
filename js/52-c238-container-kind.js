@@ -240,7 +240,7 @@ function c238InjectQrHome(tries=0){
   box.insertAdjacentHTML("beforeend",`<button id="c238QrBtn" type="button" class="btn btn2" ${seikaEventAttrs("click","c238Page",["","",""])}>容器の在庫（網・鉄コンテナ・パレテーナ）</button>`);
 }
 const c238QrHomeBase=seikaLayerCurrent("qrHome");
-seikaLayer("qrHome","52-c238-container-kind:c238QrHomeBase",async function(...a){const r=await c238QrHomeBase.apply(this,a);setTimeout(()=>c238InjectQrHome(),0);return r});
+seikaLayer("qrHome","52-c238-container-kind:c238QrHomeBase",async function(...a){const r=await c238QrHomeBase.apply(this,a);c238InjectQrHome();return r});
 
 /* c242：種類が混ざっているロットの出庫・廃棄。種類ごとの基数を入れる（合計＝出す数） */
 const C242={busy:"",pending:null};
