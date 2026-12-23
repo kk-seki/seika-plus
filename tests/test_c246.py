@@ -1,4 +1,4 @@
-"""c246：廃棄の「単価を修正」を単価の列に出す。廃棄報告書の金額未計算の行から単価を入れられる。"""
+"""c246：QR廃棄・トリミング廃棄の単価を、廃棄一覧の単価の列の入力欄で直す。廃棄報告書の金額未計算の行から単価を入れられる。"""
 import unittest
 import test_c193 as _c
 
@@ -13,14 +13,29 @@ MOCK = """()=>{window.__calls=[];window.__alerts=[];window.alert=m=>__alerts.pus
 
 
 class C246Tests(_c.C193Tests):
-    def test_buttons_in_price_column(self):
+    def test_inline_inputs_and_bulk_save(self):
         page = self.open_app("worker")
         page.evaluate(MOCK)
         page.evaluate("()=>wasteListPage()"); page.wait_for_timeout(1200)
-        cells = page.evaluate("()=>[...document.querySelectorAll('#wasteListBox tbody tr')].map(tr=>tr.children[4].innerText)")
-        self.assertEqual(len(cells), 2)
-        for c in cells:
-            self.assertIn("単価を修正", c)
+        n = page.evaluate("()=>[...document.querySelectorAll('#wasteListBox tbody tr')].map(tr=>!!tr.children[4].querySelector('input[data-c246-key]'))")
+        self.assertEqual(n, [True, True])
+        self.assertNotIn("単価を修正", page.inner_text("#wasteListBox"))
+        page.fill('[data-c246-key="qr:11111111-1111-1111-1111-111111111111"]', "250")
+        page.fill('[data-c246-key="trim:22222222-2222-2222-2222-222222222222"]', "180")
+        self.assertEqual(page.inner_text("#wastePriceDraftStatus"), "未保存 2件")
+        page.click("#saveWastePricesBulkBtn")
+        page.wait_for_function("()=>document.body.innerText.includes('単価を2件保存しました')")
+        calls = page.evaluate("()=>__calls.filter(c=>c[0]==='set_trimming_lot_price_v1200c244'||c[0]==='recalculate_qr_waste_price_v1162')")
+        self.assertEqual(calls, [
+            ["recalculate_qr_waste_price_v1162", {"p_movement_id": "11111111-1111-1111-1111-111111111111", "p_manual_unit_price": 250, "p_reason": "廃棄一覧で単価を入力"}],
+            ["set_trimming_lot_price_v1200c244", {"p_lot_row_id": "22222222-2222-2222-2222-222222222222", "p_price": 180, "p_reason": "廃棄一覧で単価を入力"}]])
+
+    def test_same_price_is_not_draft(self):
+        page = self.open_app("admin")
+        page.evaluate(MOCK)
+        page.evaluate("()=>wasteListPage()"); page.wait_for_timeout(1200)
+        page.fill('[data-c246-key="trim:22222222-2222-2222-2222-222222222222"]', "-5")
+        self.assertEqual(page.inner_text("#wastePriceDraftStatus"), "未保存 0件")
 
     def test_report_page_price_button(self):
         page = self.open_app("admin")
