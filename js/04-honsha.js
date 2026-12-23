@@ -294,6 +294,18 @@ async function hqDoReceive(lotId,key){
  hqBusy=false;
 }
 function hqFillAll(v){const el=document.getElementById("hqOutQty");if(el)el.value=v}
+async function c245PrepReserveNotice(key){
+ try{
+  const l=(await hqLots(`select=id,unit&or=(qr_key.eq.${encodeURIComponent(key)},lot_no.eq.${encodeURIComponent(key)})&limit=1`))[0];if(!l)return;
+  const r=await hqRpc("hq_lot_prep_reserved_v1200c245",{p_lot_id:l.id});
+  if(currentScreen!=="hqLotPage"||!r?.ok||!Array.isArray(r.works)||!r.works.length)return;
+  const card=document.getElementById("hqDest")?.closest(".card");if(!card||document.getElementById("c245Reserve"))return;
+  const unit=r.unit==="kg"?"kg":"ケース",reserved=Math.max(0,Number(r.current_qty||0)-Number(r.free_qty||0));
+  card.insertAdjacentHTML("afterbegin",`<div id="c245Reserve" class="notice warn" style="margin-bottom:8px"><b>下処理で ${esc(hqQty(reserved))}${unit} 使う予定（まだ確定していない日報）</b><br>${r.works.map(w=>`${esc(typeof md==="function"?md(w.work_date):w.work_date)} ${esc(w.item||"")}：${esc(hqQty(w.qty))}${unit}`).join("<br>")}<br>出庫できるのは <b>${esc(hqQty(r.free_qty))}${unit}</b> までです（下処理の分は残します）。</div>`);
+  const q=document.getElementById("hqOutQty");if(q)q.placeholder=`最大 ${hqQty(r.free_qty)}${unit}`;
+ }catch(e){}
+}
+window.c245PrepReserveNotice=c245PrepReserveNotice;
 async function hqDoOut(lotId,key){
  if(hqBusy)return;
  const dest=document.getElementById("hqDest")?.value||"",qty=Number(String(document.getElementById("hqOutQty")?.value||"").replace(/[０-９．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)));
@@ -2648,6 +2660,8 @@ hqLotPage=async function(key,msg=""){
    if(onlyRaw){[...sel.options].forEach(o=>{if(o.value&&o.value!=="原料出し")o.remove()});sel.value="原料出し";const b=sel.closest(".card")?.querySelector("b");if(b)b.textContent="原料出し（原料のまま出荷）"}
    else if(roleIs(["hq_prep","hq_receiver"])){[...sel.options].forEach(o=>{if(o.value&&o.value!=="下処理"&&o.value!=="原料出し")o.remove()})}
   }
+  /* c245：まだ確定していない下処理で使う分があるときは、出庫の前に知らせる（その分は出庫できない） */
+  if(sel)await c245PrepReserveNotice(key);
   if(h2CanRaw()&&!hqViewOnly()){
    const l=(await hqLots(`select=id,qr_key,status,current_qty,unit&or=(qr_key.eq.${encodeURIComponent(key)},lot_no.eq.${encodeURIComponent(key)})&limit=1`))[0];
    if(l&&l.status==="在庫あり"&&currentScreen==="hqLotPage"){
