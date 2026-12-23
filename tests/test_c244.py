@@ -19,8 +19,7 @@ class C244Tests(_c.C193Tests):
         page = self.app("worker")
         self.assertTrue(page.evaluate("()=>canWastePriceInput()"))
         html = page.evaluate(f"()=>wasteListHtml([{ROW}])")
-        self.assertIn("単価を修正", html)
-        self.assertIn("c244EditTrimWastePrice", html)
+        self.assertIn("c246TrackPrice", html)   # c246：単価の列の入力欄で直す
         page.evaluate("()=>c244EditTrimWastePrice('30000000-0000-0000-0000-000000000001','トヨシロ',5,'L3')")
         self.assertEqual(page.evaluate("()=>__calls.find(c=>c[0]==='set_trimming_lot_price_v1200c244')[1]"),
                          {"p_lot_row_id": "30000000-0000-0000-0000-000000000001", "p_price": 320, "p_reason": "市場に確認"})
@@ -29,7 +28,7 @@ class C244Tests(_c.C193Tests):
     def test_buyer_cannot(self):
         page = self.app("buyer")
         self.assertFalse(page.evaluate("()=>canWastePriceInput()"))
-        self.assertNotIn("c244EditTrimWastePrice", page.evaluate(f"()=>wasteListHtml([{ROW}])"))
+        self.assertNotIn("c246TrackPrice", page.evaluate(f"()=>wasteListHtml([{ROW}])"))
         page.evaluate("()=>c244EditTrimWastePrice('x','トヨシロ',5,'L3')")
         self.assertIn("管理者・青果社員・営業・事務員のみ", page.evaluate("()=>__alerts.join('|')"))
 

@@ -54,13 +54,19 @@ function c236LineText(g){
   lines.push("詳しくは、SEIKA＋の各ロットの詳細で確認できます。","よろしくお願いします。");
   return lines.join("\n");
 }
+/* c246：金額未計算の行から、その場で単価を入れる（QR廃棄・トリミング廃棄） */
+function c246PriceButton(r){
+  const args=r.source==="trim"?["c244EditTrimWastePrice",[String(r.source_id),r.item_name||r.item||"",r.weight??"",r.lot_no||""]]:["v1162EditQrWastePrice",[String(r.source_id),r.item_name||r.item||"",r.weight??null]];
+  return `<button type="button" class="btn blue" style="margin-top:4px;padding:6px 10px" ${seikaEventAttrs("click",args[0],args[1])}>単価を入れる</button>`;
+}
 function c236Card(g){
   const done=!!g.submitted_at,key=`${g.date}|${g.item}`;
   const rows=(g.rows||[]).map(r=>`<div style="padding:6px 0;border-top:1px solid #e2e8f0">
     <div><b>${esc(c236RowQty(r))}</b>　${r.yen!=null?esc(yen(r.yen)):'<span style="color:#b91c1c;font-weight:800">金額未計算</span>'}</div>
+    ${r.yen==null&&r.source_id&&typeof canWastePriceInput==="function"&&canWastePriceInput()?c246PriceButton({...r,item_name:r.item_name||g.item}):""}
     <div class="small">${r.received_date?`入荷 ${esc(md(r.received_date))}・`:""}${esc(r.supplier||"")}${r.origin?`（${esc(r.origin)}）`:""}</div>
     <div class="small">ロット：${esc(r.lot_no||"")}${r.reason?`・理由：${esc(r.reason)}`:""}${r.memo?`・${esc(r.memo)}`:""}</div></div>`).join("");
-  const unp=g.unpriced>0?`<div class="small" style="color:#b91c1c;font-weight:800;margin-top:4px">金額未計算が ${g.unpriced}件あります。仕入れ価格表にその週の価格を入れるか、廃棄一覧の「単価を修正」で入れてください。</div>`:"";
+  const unp=g.unpriced>0?`<div class="small" style="color:#b91c1c;font-weight:800;margin-top:4px">金額未計算が ${g.unpriced}件あります。下の「単価を入れる」か、仕入れ価格表にその週の価格を入れてください。</div>`:"";
   const btns=g.over?`<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
     <button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c236Copy",[key])}>LINE用の文面をコピー</button>
     ${c236CanMark()?(done?`<button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c236Mark",[key,false])}>提出済みを取り消す</button>`
