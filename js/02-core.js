@@ -529,7 +529,7 @@ const images=[...root.querySelectorAll("img")];await Promise.all(images.map(asyn
 if(!(img.complete&&img.naturalWidth>0))await new Promise(resolve=>{img.addEventListener("load",resolve,{once:true})
 ;img.addEventListener("error",resolve,{once:true})});if(img.decode)try{await img.decode()}catch(_){}
 if(!(img.naturalWidth>0))throw new Error("QR画像を描画できませんでした")}))}async function qrPrintLot(q,printOpts=null){
-if(!canQrOperate())return alert("QR貼り紙PDFの作成は管理者・青果社員のみです");qrClearLastPdf();qrPdfStatus("A4横PDFを作成中です。しばらくお待ちください...","notice");let renderRoot=null
+if(!canQrOperate())return alert("QR貼り紙PDFの作成は管理者・青果社員のみです");qrClearLastPdf();window.c247PdfBuilding=(window.c247PdfBuilding||0)+1;qrPdfStatus("A4横PDFを作成中です。しばらくお待ちください...","notice");let renderRoot=null
 ;try{if(typeof window.html2canvas!=="function")throw new Error("PDF作成用のhtml2canvasが読み込まれていません。通信状況を確認してから再度お試しください。")
 ;if(!window.jspdf||typeof window.jspdf.jsPDF!=="function")throw new Error("PDF作成用のjsPDFが読み込まれていません。通信状況を確認してから再度お試しください。")
 ;const lot=await qrFindLot(q);if(!lot)throw new Error("ロットが見つかりません。")
@@ -552,12 +552,13 @@ const posterCss=`*{box-sizing:border-box}.pdfRenderRoot{position:fixed;left:-200
 ;if(document.fonts&&document.fonts.ready)await document.fonts.ready;await qrWaitForPosterImages(renderRoot);qrFitPosterText(renderRoot)
 ;const sheets=[...renderRoot.querySelectorAll(".pdfSheet")];if(!sheets.length)throw new Error("貼り紙の描画準備に失敗しました。")
 ;const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});for(let i=0;i<sheets.length;i++){
+/* c247：1枚ずつ進み具合を出し、画面を止めない（古いAndroidで何十秒も固まっていた） */if(sheets.length>1)qrPdfStatus(`貼り紙のPDFを作成中です（${i+1}/${sheets.length}枚）。しばらくお待ちください...`,"notice");await new Promise(r=>setTimeout(r,0));
 const canvas=await window.html2canvas(sheets[i],{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,width:1122,height:794,windowWidth:1122,
-windowHeight:794});if(i)doc.addPage("a4","landscape");doc.addImage(canvas.toDataURL("image/png"),"PNG",0,0,297,210,undefined,"FAST")}
+windowHeight:794});if(i)doc.addPage("a4","landscape");doc.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,0,297,210,undefined,"FAST")}
 const blob=doc.output("blob");if(!blob||blob.size===0||!/^application\/pdf/i.test(blob.type||""))throw new Error("A4横PDFの作成に失敗しました。")
 ;qrLastPdfBlob=blob;qrLastPdfUrl=URL.createObjectURL(blob);qrLastPdfFileName=safeFile
 ;qrPdfStatus(c234Pages&&c234Defs.length<c234Total?`PDFを作成しました（${c234Defs.length}枚：選んだページだけ）。下のボタンから開いて印刷してください。`:"PDFを作成しました。下のボタンから開いて印刷してください。","ok",qrLastPdfUrl,safeFile);if(typeof window.c234AfterQrPdf==="function")window.c234AfterQrPdf(lot.qr_key,c234Total,c234Pages)}catch(e){qrPdfStatus(`PDFを作成できませんでした。${esc(String(e&&e.message||e))}`,"err")
-}finally{if(renderRoot)renderRoot.remove()}}function v1200QrRuleMode(rule){return String(rule&&(rule.match||rule.type)||"exact")}
+}finally{if(renderRoot)renderRoot.remove();window.c247PdfBuilding=Math.max(0,(window.c247PdfBuilding||1)-1)}}function v1200QrRuleMode(rule){return String(rule&&(rule.match||rule.type)||"exact")}
 function v1200QrRuleFor(name){const n=String(name||"").trim();if(!n)return null;return typeof qrManagedRuleForName==="function"?qrManagedRuleForName(n):null}
 function v1200QrIsPotatoName(name){const n=String(name||"").trim();if(!n)return false;return typeof qrIsPotatoVarietyName==="function"?!!qrIsPotatoVarietyName(n):false}
 function v1200QrCanonName(name){const n=String(name||"").trim();if(!n)return"";if(v1200QrIsPotatoName(n))return n;const rule=v1200QrRuleFor(n);const base=rule?String(rule.name||rule.item_name||"").trim():"";return base||n}

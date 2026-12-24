@@ -11,11 +11,14 @@ const overlayShown=()=>!!document.getElementById("v1111QrPdfOverlay");
 async function c239EnsurePrintPanel(q){
   /* もとの流れ（v1111）は 350ms 後にパネルを出す。少し待って、出ていなければ出す */
   await new Promise(r=>setTimeout(r,1200));
+  /* c247：入庫のときのPDFをまだ作っている途中なら、作り直さずに終わるまで待つ（作り直すと、遅い端末でずっと終わらなかった） */
+  for(let i=0;i<240&&(window.c247PdfBuilding||0)>0;i++)await new Promise(r=>setTimeout(r,500));
   if(overlayShown())return "shown";
   if(typeof qrLastPdfUrl==="string"&&qrLastPdfUrl&&typeof v1111ShowQrPdfPanel==="function"){
     v1111ShowQrPdfPanel("品質評価を登録しました。QR貼り紙PDFを開いて印刷してください。","ok",qrLastPdfUrl,qrLastPdfFileName||"");
     return "reopened";
   }
+  if((window.c247PdfBuilding||0)>0)return "building";
   if(typeof qrPrintLot==="function"){await qrPrintLot(q);return "remade"}
   return "none";
 }

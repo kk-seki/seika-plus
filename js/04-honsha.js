@@ -428,7 +428,7 @@ async function hqMakePdf(l,pages){
   for(let i=0;i<pg.length;i++){
    hqFitSheetSpec(pg[i].querySelector(".sheet"));
    const c=await window.html2canvas(pg[i],{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,width:1122,height:794,windowWidth:1122,windowHeight:794});
-   if(i)doc.addPage("a4","landscape");doc.addImage(c.toDataURL("image/png"),"PNG",0,0,297,210,undefined,"FAST");
+   if(i)doc.addPage("a4","landscape");doc.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,297,210,undefined,"FAST");
   }
   const blob=doc.output("blob");if(!blob||!blob.size)throw new Error("PDFの作成に失敗しました。");
   const name=`本社移動用_${String(l.lot_no||"lot").replace(/[\/:*?"<>|\s]+/g,"_")}.pdf`;
@@ -1028,7 +1028,7 @@ async function h2MakePdf(pagesHtml,css,name){
   const pg=[...root.querySelectorAll(".h2Page")];
   for(let i=0;i<pg.length;i++){
    const c=await window.html2canvas(pg[i],{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false,width:794,height:1123,windowWidth:794,windowHeight:1123});
-   if(i)doc.addPage("a4","portrait");doc.addImage(c.toDataURL("image/png"),"PNG",0,0,210,297,undefined,"FAST");
+   if(i)doc.addPage("a4","portrait");doc.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,210,297,undefined,"FAST");
   }
   const blob=doc.output("blob");if(!blob||!blob.size)throw new Error("PDFの作成に失敗しました。");
   h2PdfUrl=URL.createObjectURL(blob);
