@@ -1,4 +1,4 @@
-"""c247：QR入庫の貼り紙PDFを速く作る（JPEG・1枚ずつ進み具合）。作っている途中なら品質評価のあとに作り直さない。"""
+"""c247：QR入庫の貼り紙PDFが終わらない件。画面の外の写真を待たない・JPEGで速く・1枚ずつ進み具合。作っている途中なら品質評価のあとに作り直さない。"""
 import unittest
 import test_c193 as _c
 
@@ -21,6 +21,19 @@ class C247Tests(_c.C193Tests):
         self.assertEqual(r["dct"], 3)               # 3枚ともJPEG
         self.assertIn("貼り紙のPDFを作成中です（2/3枚）。しばらくお待ちください...", r["msgs"])
         self.assertEqual(r["building"], 0)
+
+    def test_unloaded_photos_do_not_block_pdf(self):
+        """入庫画面の容器の写真が読み込まれない（iPhone）ときも、貼り紙のPDFが最後までできる"""
+        page = self.open_app("worker")
+        page.route("**/img/container-*", lambda route: None)   # 返事をしない＝いつまでも読み込まれない
+        page.evaluate(f"async()=>{{window.alert=()=>{{}};__T.qr_lots=[{LOT}];await seikaLoadVendors()}}")
+        page.wait_for_function("()=>typeof html2canvas==='function'&&window.jspdf", timeout=20000)
+        page.evaluate("()=>qrCreatePage()"); page.wait_for_selector("#c241Guide img", state="attached")
+        r = page.evaluate("""async()=>{const t0=performance.now();await qrPrintLot('QR20261224-C8RQ8762',{palletQtys:[105,105],unit:'ケース',totalQty:210});
+          const txt=await qrLastPdfBlob.text();return {ms:performance.now()-t0,dct:(txt.match(/DCTDecode/g)||[]).length}}""")
+        self.assertLess(r["ms"], 15000)
+        self.assertEqual(r["dct"], 2)
+        self.assertNotIn("lazy", page.inner_html("#c241Guide"))
 
     def test_quality_waits_for_building_pdf(self):
         page = self.app()

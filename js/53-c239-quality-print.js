@@ -48,5 +48,20 @@ new MutationObserver(()=>{
   clearTimeout(c239Timer);c239Timer=setTimeout(()=>c239CheckPending(),50);
 }).observe(document.documentElement,{childList:true,subtree:true});
 
-Object.assign(window,{c239EnsurePrintPanel,c239CheckPending});
+/* c247：PDFを作るとき、作る対象の外にある写真（入庫画面の容器の見分け方の写真など）は写さない。
+   html2canvas は画面の写真がすべて読み込まれるまで待つ。読み込みを後回しにする写真（loading=lazy）は
+   iPhoneでは読み込まれず、貼り紙のPDFがいつまでも終わらなかった（12/23〜 フレンキさんのiPhone）。 */
+function c247PatchH2C(){
+  const h2c=window.html2canvas;if(typeof h2c!=="function"||h2c.__c247)return;
+  const MEDIA=/^(IMG|PICTURE|VIDEO|IFRAME|CANVAS|OBJECT|EMBED)$/;
+  const wrapped=function(el,opts){
+    const o={...(opts||{})},orig=o.ignoreElements;
+    o.ignoreElements=n=>{try{if(n&&MEDIA.test(n.tagName||"")&&el&&!el.contains(n))return true}catch(_){}return orig?orig(n):false};
+    if(!o.imageTimeout)o.imageTimeout=8000;
+    return h2c.call(this,el,o);
+  };
+  wrapped.__c247=true;window.html2canvas=wrapped;
+}
+if(typeof seikaOnVendors==="function")seikaOnVendors(c247PatchH2C);else c247PatchH2C();
+Object.assign(window,{c239EnsurePrintPanel,c239CheckPending,c247PatchH2C});
 })();
