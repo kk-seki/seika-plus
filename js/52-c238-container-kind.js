@@ -243,10 +243,12 @@ const c238QrHomeBase=seikaLayerCurrent("qrHome");
 seikaLayer("qrHome","52-c238-container-kind:c238QrHomeBase",async function(...a){const r=await c238QrHomeBase.apply(this,a);c238InjectQrHome();return r});
 
 /* c242：種類が混ざっているロットの出庫・廃棄。種類ごとの基数を入れる（合計＝出す数） */
-const C242={busy:"",pending:null};
+const C242={busy:"",pending:null,seen:typeof WeakSet==="function"?new WeakSet():null};
 async function c242InjectOut(){
   const btn=document.querySelector('[data-seika-click-action="qrSaveLotMovement"]');
   if(!btn||document.getElementById("c242OutBox"))return;
+  /* c249：同じ画面（同じ保存ボタン）は1回だけ調べる。調べ直すと、画面が少し変わるたびにロットを読み直していた */
+  if(C242.seen){if(C242.seen.has(btn))return;C242.seen.add(btn)}
   let args;try{args=JSON.parse(decodeURIComponent(btn.getAttribute("data-seika-click-args")||""))}catch(e){return}
   const [kind,q]=args||[];if(kind!=="out"&&kind!=="waste")return;
   const tag=kind+"|"+q;if(C242.busy===tag)return;C242.busy=tag;
