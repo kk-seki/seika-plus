@@ -34,8 +34,12 @@ seikaLayer("v1102SaveQuality","53-c239-quality-print:c239SaveQualityBase",async 
 });
 
 /* 未完了の印が、もうないロットを指していたら消す */
+let c239Checked={key:"",at:0};
 async function c239CheckPending(){
   const key=ls(KEY);if(!key||typeof qrFindLot!=="function")return;
+  /* c249：同じ印は1分に1回だけ調べる（画面が変わるたびにロットを読み直していた） */
+  if(c239Checked.key===key&&Date.now()-c239Checked.at<60000)return;
+  c239Checked={key,at:Date.now()};
   let lot=null;try{lot=await qrFindLot(key)}catch(_){return}   // 通信できないときは何もしない
   if(lot)return;
   if(ls(KEY)!==key)return;
