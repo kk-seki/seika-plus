@@ -57,6 +57,7 @@ class PerfTests(unittest.TestCase):
 
     def test_network_and_pages_are_measured_and_sent_without_contents(self):
         page = self.open_app()
+        page.evaluate("()=>{Math.random=()=>0.99}")  # c250：速い通信の20回に1回は入れない（たまたま入るのを防ぐ）
         page.evaluate("async()=>{await fetch('/rest/v1/app_state?id=eq.secret&select=data').catch(()=>{});await fetch('/rest/v1/rpc/log_app_perf_v1199c152').catch(()=>{})}")
         page.wait_for_function("()=>c152Perf.queue().some(r=>r.kind==='net')")
         page.evaluate("()=>home()")
