@@ -15,6 +15,8 @@ const scr=()=>{try{return String(currentScreen||"")}catch(_){return ""}};
 const device=()=>{const u=navigator.userAgent||"";const m=u.match(/\(([^)]*)\)/);return (m?m[1]:u).slice(0,120)+` ${screen?.width||0}x${screen?.height||0}`};
 function add(kind,name,ms,bytes,extra){
  if(disabled)return;
+ /* c250：通信は、遅い（1秒以上）・大きい（100KB以上）・失敗したものだけ全部残し、ほかは20回に1回だけ残す（データ容量を節約） */
+ if(kind==="net"&&!((ms||0)>=1000||(bytes||0)>=100000||Number(extra?.status||0)>=400||extra?.error)&&Math.random()>=0.05)return;
  q.push({at:new Date().toISOString(),kind,name:String(name||"").slice(0,200),ms:ms==null?null:Math.round(ms),bytes:bytes==null?null:Math.round(bytes),screen:scr(),extra:extra||{}});
  if(q.length>MAX)q.splice(0,q.length-MAX);
 }

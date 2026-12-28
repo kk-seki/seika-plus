@@ -102,7 +102,60 @@ function c222LotHead(lot){
     <div class="small">入荷 ${esc(c222Md(lot.received_date))}・<b style="color:#b91c1c">${i.elapsed}日（目安${i.limit}日・${over}日こえ）</b>・残り ${c222QtyText(lot)}${lot.supplier?`・${esc(lot.supplier)}`:""}</div>
     ${ext?`<div class="small">延長 ${ext}回済み</div>`:""}${last?`<div class="small">前回：${esc(c222DecText(last))}</div>`:""}`;
 }
-function c222LotHtml(lot){return`<div class="card" id="c222Lot_${esc(String(lot.id))}">${c222LotHead(lot)}${c222FormHtml(lot)}</div>`}
+function c222LotHtml(lot){const id=esc(String(lot.id));return`<div class="card" id="c222Lot_${id}"><label class="small" style="display:flex;gap:6px;align-items:center;font-weight:800;margin-bottom:4px"><input type="checkbox" class="c251Pick" value="${id}" ${C222.bulkOff?.has(String(lot.id))?"":"checked"} style="width:22px;height:22px" ${seikaEventAttrs("change","c251Count",[])}> まとめて延長に入れる</label>${c222LotHead(lot)}${c222FormHtml(lot)}</div>`}
+/* c251：まとめて延長（実物は「ある」・使い続ける／トリミングして使う）。ロットが多いと1件ずつは大変なため（平田さん 12/28） */
+function c251Picked(){return[...document.querySelectorAll(".c251Pick")].filter(e=>e.checked).map(e=>e.value)}
+function c251Count(){
+  C222.bulkOff=new Set([...document.querySelectorAll(".c251Pick")].filter(e=>!e.checked).map(e=>e.value));
+  const ids=c251Picked(),lots=C222.lots.filter(l=>ids.includes(String(l.id))),admin=db?.role==="admin";
+  const over=lots.filter(l=>c222ExtCount(l)>=C222_EXT_LIMIT).length;
+  const n=document.getElementById("c251N");if(n)n.textContent=String(lots.length);
+  const sp=document.getElementById("c251SpecialBox");if(sp)sp.style.display=over&&admin?"":"none";
+  const note=document.getElementById("c251Note");
+  if(note)note.textContent=over?(admin?`このうち${over}件は延長がもう2回です。特別措置の理由を書いてください（全部に同じ理由で記録します）。`:`このうち${over}件は延長がもう2回のため、まとめて延長に入りません（管理者の特別措置が必要）。`):"";
+}
+function c251ModeChanged(){
+  const a=document.getElementById("c251Mode")?.value||"continue",max=c222AddDays(todayKey(),C222_MAX[a]),u=document.getElementById("c251Until");
+  if(u){u.max=max;u.value=max}
+  const l=document.getElementById("c251UntilLabel");if(l)l.textContent=`何日まで：最長 ${C222_MAX[a]}日（${c222Md(max)}）`;
+}
+function c251AllPick(on){document.querySelectorAll(".c251Pick").forEach(e=>{e.checked=!!on});c251Count()}
+function c251Html(todo){
+  if(todo.length<2)return"";
+  const max=c222AddDays(todayKey(),C222_MAX.continue);
+  return`<div class="card" id="c251Box"><b>まとめて延長</b><div class="small">実物が「ある」ロットを、同じ内容でまとめて延長します。外したいロットは、下の「まとめて延長に入れる」のチェックを外してください。</div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c251AllPick",[true])}>全部チェック</button><button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c251AllPick",[false])}>全部外す</button></div>
+    <label class="label" style="margin-top:8px">どうするか</label><select id="c251Mode" class="input" ${seikaEventAttrs("change","c251ModeChanged",[])}><option value="continue">使い続ける（最長7日）</option><option value="trim">トリミングして使う（最長3日）</option></select>
+    <label class="label" id="c251UntilLabel" style="margin-top:8px">何日まで：最長 ${C222_MAX.continue}日（${c222Md(max)}）</label><input id="c251Until" type="date" class="input" min="${todayKey()}" max="${max}" value="${max}">
+    <div id="c251SpecialBox" style="display:none;margin-top:8px"><textarea id="c251Special" class="textarea" placeholder="特別措置の理由（例：根菜で状態が良い。今週中に使い切る）"></textarea></div>
+    <div id="c251Note" class="small" style="margin-top:6px;color:#b45309;font-weight:800"></div>
+    <button type="button" class="btn blue" style="width:100%;margin-top:8px" ${seikaEventAttrs("click","c251Save",[])}>チェックした <span id="c251N">${todo.length}</span>件を「ある」で延長する</button></div>`;
+}
+async function c251Save(){
+  if(!c222CanUse())return alert("保管期限チェックは管理者・青果社員だけが使えます");
+  const action=document.getElementById("c251Mode")?.value||"continue",until=c222Val("c251Until"),max=c222AddDays(todayKey(),C222_MAX[action]),admin=db?.role==="admin";
+  if(!until||until<todayKey()||until>max)return alert(`${C222_ACT[action]}は、今日から${C222_MAX[action]}日（${c222Md(max)}）までです`);
+  const ids=c251Picked();let lots=C222.lots.filter(l=>ids.includes(String(l.id))&&c222State(l)==="todo");
+  const over=lots.filter(l=>c222ExtCount(l)>=C222_EXT_LIMIT),special=c222Val("c251Special");
+  if(over.length&&!admin)lots=lots.filter(l=>c222ExtCount(l)<C222_EXT_LIMIT);
+  if(over.length&&admin&&!special)return alert(`延長がもう2回のロットが${over.length}件あります。特別措置の理由を書いてください。`);
+  if(!lots.length)return alert("延長できるロットがありません");
+  if(!confirm(`${lots.length}件を「ある・${C222_ACT[action]}（${c222Md(until)}まで）」で記録します。${over.length&&admin?`\nうち${over.length}件は特別措置として記録します。`:""}${over.length&&!admin?`\n延長がもう2回の${over.length}件は入りません。`:""}\n記録はあとから消せません。よろしいですか？`))return;
+  const failed=[];let ok=0;
+  v161ShowProcessing(`まとめて延長しています（0/${lots.length}）`);
+  for(const lot of lots){
+    try{
+      const ans=await callRpc(C222_RPC,{p_lot_id:lot.id,p_present:true,p_action:action,p_until:until,p_reason:"まとめて延長",p_elapsed:lot.c222Info.elapsed,p_limit:lot.c222Info.limit,p_special_reason:c222ExtCount(lot)>=C222_EXT_LIMIT?special:""});
+      if(!ans?.ok)throw new Error(ans?.message||"記録できませんでした");
+      const d=ans.decision||{lot_id:lot.id,action,until_date:until,reason:"まとめて延長",decided_at:new Date().toISOString(),decided_by_name:db.user};
+      const list=C222.dec.get(String(lot.id))||[];list.unshift(d);C222.dec.set(String(lot.id),list);delete C222.form[String(lot.id)];ok++;
+    }catch(e){failed.push(`${lot.item_name||""} ${lot.lot_no||""}：${v161ErrorText(e)}`)}
+    v161ShowProcessing(`まとめて延長しています（${ok+failed.length}/${lots.length}）`);
+  }
+  v161HideProcessing();
+  if(failed.length)alert(`記録できなかったロットがあります（${failed.length}件）。\n${failed.slice(0,10).join("\n")}`);
+  return c222Page(`${ok}件を「${C222_ACT[action]}（${c222Md(until)}まで）」で記録しました`);
+}
 function c222Set(id,key,val){
   const f=C222.form[id]||(C222.form[id]={});f[key]=val;
   if(key==="present")delete f.action;
@@ -178,11 +231,13 @@ async function c222Page(msg=""){
     <div class="small" style="margin-top:4px">ロットごとに、実物が「ある」か「ない」かを選びます。延長（使い続ける 最長7日・トリミングして使う 最長3日）は2回まで。3回目からは管理者の特別措置です。記録はあとから消せません。</div></div>
    ${pending.length?`<h3 style="margin:14px 0 6px">処理が終わっていない（${pending.length}件）</h3><div class="small">ない・廃棄・返品で記録しましたが、在庫がまだ残っています。</div>${pendHtml}`:""}
    <h3 style="margin:14px 0 6px">まだ確かめていない（${todo.length}件）</h3>
+   ${c251Html(todo)}
    ${todo.length?todo.map(c222LotHtml).join(""):'<div class="card"><div class="small">ありません。今週のチェックは終わりです。</div></div>'}
    <div class="card"><details><summary style="font-weight:800;cursor:pointer">今週 済み（${done.length}件）</summary>${doneHtml||'<div class="small">まだありません</div>'}</details></div>
    <div class="card"><b>月ごとの記録</b><div class="small">監査のときに見せる一覧です。</div>
     <input id="c222Month" type="month" class="input" style="margin-top:8px" value="${month}">
     <div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn blue" style="flex:1" ${seikaEventAttrs("click","c222Excel",[])}>Excelで出す</button><button type="button" class="btn btn2" style="flex:1" ${seikaEventAttrs("click","c222Print",[])}>印刷する（PDF）</button></div></div>`);
+  if(todo.length>1)c251Count();
 }
 
 /* ===== 月ごとの記録 ===== */
@@ -293,5 +348,5 @@ seikaLayer("qrSaveLotMovement","45-c222-storage-check:c222SaveMoveBase",async fu
   return c222SaveMoveBase.apply(this,arguments);
 });
 
-Object.assign(window,{c222Page,c222Set,c222Save,c222Follow,c222Excel,c222Print,c222Load,c222Monday,c222State,c222MonthRows,C222_STATE:()=>C222});
+Object.assign(window,{c222AddDays,c251Count,c251ModeChanged,c251AllPick,c251Save,c222Page,c222Set,c222Save,c222Follow,c222Excel,c222Print,c222Load,c222Monday,c222State,c222MonthRows,C222_STATE:()=>C222});
 })();
