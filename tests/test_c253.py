@@ -15,7 +15,8 @@ class C253Tests(unittest.TestCase):
 
     def test_cache_name_bumped(self):
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn('CACHE_NAME="seika-static-v1.200-c253-r1"', sw)
+        m = __import__('re').search(r'CACHE_NAME="seika-static-v1\.200-c(\d+)-r\d+"', sw)
+        self.assertTrue(m and int(m.group(1)) >= 253)  # c254以降は番号が上がる
 
 
 if __name__ == "__main__":
