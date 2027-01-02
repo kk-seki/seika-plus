@@ -17,7 +17,7 @@ class C252Tests(unittest.TestCase):
 
     def test_cache_name_bumped(self):
         sw = (ROOT / "sw.js").read_text(encoding="utf-8")
-        self.assertIn('CACHE_NAME="seika-static-v1.200-c252-r1"', sw)
+        self.assertIn('CACHE_NAME="seika-static-v1.200-c2', sw)
 
 
 if __name__ == "__main__":

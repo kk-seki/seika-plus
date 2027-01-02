@@ -1685,7 +1685,7 @@ body{
   display:none !important;
       }
 .softLogoTitle .titleLogoPlus{
-  font-size:0.98em !important; top:-0.3em !important; margin-left:2px !important;
+  font-size:0.98em !important; top:-0.3em !important; margin-left:-0.22em !important;
       }
 .seikaLogo .plusWrap{
   font-size:0.98em !important; margin-left:3px !important; margin-top:-0.06em !important;
